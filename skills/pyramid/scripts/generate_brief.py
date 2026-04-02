@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Pyramid Brief Generator - Creates structured daily briefs.
+
+Can be run standalone or imported as a module.
+"""
+
+import asyncio
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import List, Optional
+
+# Add parent directories to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "src"))
+
+from models import ClaudeClient
+from skills.evaluator.scripts.semantic_score import ScoredArticle
+
+
+class PyramidGenerator:
+    """Generates pyramid-style daily briefs from scored articles."""
+
+    def __init__(self, claude_client: Optional[ClaudeClient] = None):
+        """Initialize generator with Claude client.
+
+        Args:
+            claude_client: Optional shared Claude client instance
+        """
+        self.claude = claude_client or ClaudeClient()
+
+    async def generate(
+        self, scored_articles: List[ScoredArticle], include_full_content: bool = False
+    ) -> str:
+        """
+        Generate pyramid brief from scored articles.
+
+        Args:
+            scored_articles: List of scored articles (Top 10)
+            include_full_content: Whether to include full article content (Phase 2)
+
+        Returns:
+            Markdown formatted daily brief
+        """
+        if not scored_articles:
+            return self._empty_brief()
+
+        # Prepare articles text for synthesis
+        articles_text = self._format_articles_for_synthesis(
+            scored_articles, include_full_content
+        )
+
+        # Generate brief using Claude
+        prompt = f"""Synthesize these {len(scored_articles)} articles into a pyramid-style daily brief:
+
+{articles_text}
+
+Structure your response as:
+
+# 📊 Daily Brief - {datetime.now().strftime('%Y-%m-%d')}
+
+## 🔝 塔尖 (Core Conclusions)
+- 2-3 key insights that emerge from these articles
+- What are the most important takeaways?
+
+## 🎯 塔腰 (Thematic Clusters)
+- Group articles by theme/topic
+- For each article, include:
+  - Title with link
+  - Score (Resonance/Novelty)
+  - Key points or insights
+
+## 📝 塔基 (Action Items)
+- [ ] Concrete next steps to explore
+- [ ] Tools or technologies to investigate
+- [ ] Topics to follow up on
+
+Make it concise, actionable, and focused on insights rather than just summarizing."""
+
+        response = self.claude.create_message(
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=4000,
+        )
+
+        return response.content[0].text
+
+    def _format_articles_for_synthesis(
+        self, scored_articles: List[ScoredArticle], include_content: bool
+    ) -> str:
+        """
+        Format articles for synthesis prompt.
+
+        Args:
+            scored_articles: List of scored articles
+            include_content: Whether to include full content
+
+        Returns:
+            Formatted text
+        """
+        sections = []
+
+        for i, sa in enumerate(scored_articles, 1):
+            article = sa.article
+            score = sa.score
+
+            section = f"""## Article {i}: {article.title}
+
+- URL: {article.url}
+- Source: {article.source}
+- Resonance Score: {score.resonance_score}/100
+- Novelty Score: {score.novelty_score}/100
+- Total Score: {sa.total_score}/100
+- Justification: {score.justification}
+
+Summary: {article.summary}"""
+
+            sections.append(section)
+
+        return "\n\n---\n\n".join(sections)
+
+    def _empty_brief(self) -> str:
+        """Generate empty brief when no articles qualify."""
+        date_str = datetime.now().strftime("%Y-%m-%d")
+
+        return f"""# 📊 Daily Brief - {date_str}
+
+## 🔝 塔尖 (Core Conclusions)
+
+No articles met the quality threshold today.
+
+## 🎯 塔腰 (Thematic Clusters)
+
+No articles to display.
+
+## 📝 塔基 (Action Items)
+
+- [ ] Review scoring criteria if this happens frequently
+- [ ] Check RSS feed sources
+"""
+
+
+async def main():
+    """Run generator standalone for testing."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
+
+    # Mock some scored articles for testing
+    from skills.collector import Article
+    from skills.evaluator.scripts.semantic_score import ArticleScore, ScoredArticle
+
+    mock_articles = [
+        ScoredArticle(
+            article=Article(
+                id="1",
+                title="Claude 3.5 Sonnet Released",
+                url="https://anthropic.com/claude",
+                summary="New Claude model with improved capabilities",
+                timestamp=1234567890,
+                source="Anthropic",
+                domain="anthropic.com"
+            ),
+            score=ArticleScore(
+                resonance_score=90,
+                novelty_score=85,
+                justification="Highly relevant to current AI work"
+            ),
+            total_score=88
+        )
+    ]
+
+    generator = PyramidGenerator()
+    brief = await generator.generate(mock_articles)
+
+    print(brief)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
