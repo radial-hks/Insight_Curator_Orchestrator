@@ -1,0 +1,253 @@
+"""Pipeline Orchestrator for Insight Curator.
+
+Coordinates the 6-stage pipeline: Collection → Triage → Evaluation → Deep Read → Synthesis.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+from skills.collector.scripts.fetch_rss import Collector
+from skills.evaluator.scripts.semantic_score import Evaluator
+from skills.miner.scripts.mine_preferences import PreferenceMiner
+from skills.pyramid.scripts.generate_brief import PyramidGenerator
+from skills.scanner.scripts.scan_feedback import ObsidianScanner
+from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+from .state.manager import StateManager
+from .state.schemas import PipelineRun
+from .utils.logger import setup_logger, get_stage_logger
+from .utils.metrics import PipelineMetrics
+from .utils.obsidian_io import ObsidianIO
+
+
+class PipelineOrchestrator:
+    """
+    Main orchestrator that executes the 6-stage pipeline.
+
+    Logic aligns with TOOLS.md instructions.
+    """
+
+    def __init__(self, project_path: Optional[Path] = None):
+        """
+        Initialize orchestrator.
+
+        Args:
+            project_path: Project root path (defaults to current directory)
+        """
+        if project_path is None:
+            project_path = Path.cwd()
+
+        self.project_path = Path(project_path)
+
+        # Initialize components
+        self.logger = setup_logger(log_dir=self.project_path / "logs")
+        self.state = StateManager(self.project_path / "memory")
+        self.collector = Collector(self.state)
+        self.evaluator = Evaluator(self.state)
+        self.pyramid = PyramidGenerator()
+        self.obsidian = ObsidianIO()
+
+    async def run(
+        self,
+        batch_size: int = 50,
+        top_k: int = 10,
+        min_score: int = 60,
+        enable_evolution: bool = False,
+    ) -> PipelineRun:
+        """
+        Execute complete pipeline.
+
+        Args:
+            batch_size: Number of articles to fetch
+            top_k: Number of top articles to select
+            enable_evolution: Whether to run the self-evolution stage
+
+        Returns:
+            Pipeline run record
+        """
+        # Start pipeline run
+        run = self.state.start_pipeline_run()
+        metrics = PipelineMetrics()
+        metrics.start()
+
+        try:
+            self.logger.info(
+                "Starting Insight Curator pipeline - Run ID: %s",
+                run.run_id,
+                extra={"stage": "pipeline"},
+            )
+
+            # Stage 0: Evolution (self-improving scoring criteria)
+            with metrics.stage("evolution") as m:
+                if enable_evolution:
+                    log = get_stage_logger("evolution", self.logger)
+                    log.info("Running self-evolution...")
+                    try:
+                        obsidian_root = Path(
+                            os.environ.get("INSIGHT_OBSIDIAN_ROOT", "")
+                        ).expanduser()
+                        scanner = ObsidianScanner(obsidian_root)
+                        signals = scanner.scan_daily_briefs(days=7)
+                        m.items_in = len(signals)
+                        log.info("Found %d feedback signals", len(signals))
+
+                        if signals:
+                            miner = PreferenceMiner()
+                            preferences = miner.mine(
+                                [asdict(s) for s in signals]
+                            )
+                            log.info("Mined preferences from %d signals", len(signals))
+
+                            has_meaningful_data = any(
+                                preferences.get(k)
+                                for k in (
+                                    "high_resonance_keywords",
+                                    "topic_clusters",
+                                    "preferred_sources",
+                                )
+                            )
+
+                            if has_meaningful_data:
+                                synthesizer = PromptSynthesizer()
+                                current_criteria = self.state.load_scoring_criteria()
+                                new_criteria = await synthesizer.synthesize(
+                                    preferences, current_criteria
+                                )
+                                self.state.save_scoring_criteria(new_criteria)
+                                m.api_calls = 1
+                                m.items_out = 1
+                                log.info("Scoring criteria updated")
+                            else:
+                                log.info("No significant preference changes detected")
+                        else:
+                            log.info("No feedback signals found, skipping evolution")
+
+                        run.stages_completed.append("evolution")
+                    except Exception as e:
+                        log.warning("Evolution stage failed (non-fatal): %s", e)
+                        m.errors = 1
+                        run.stages_completed.append("evolution_failed")
+                else:
+                    run.stages_completed.append("evolution_skipped")
+
+            # Stage 2: Collection
+            with metrics.stage("collection") as m:
+                log = get_stage_logger("collection", self.logger)
+                log.info("Stage 1: Collecting articles from RSS...")
+                articles = self.collector.fetch_incremental(batch_size)
+                m.items_in = batch_size
+                m.items_out = len(articles)
+
+                if not articles:
+                    log.info("No new articles found. Pipeline completed.")
+                    run.status = "completed"
+                    run.completed_at = datetime.now().isoformat()
+                    metrics.finish()
+                    run.metrics = metrics.to_dict()
+                    self.state.update_pipeline_run(run)
+                    self.logger.info(
+                        "\n%s", metrics.summary(), extra={"stage": "pipeline"}
+                    )
+                    return run
+
+                run.articles_collected = len(articles)
+                log.info("Collected %d articles", len(articles))
+                run.stages_completed.append("collection")
+
+            # Stage 3: Triage (Phase 1: keyword filtering only)
+            with metrics.stage("triage") as m:
+                log = get_stage_logger("triage", self.logger)
+                log.info("Stage 2: Triage (keyword filtering)...")
+                m.items_in = len(articles)
+                # For Phase 1, we'll do simple filtering during evaluation
+                # Phase 2 will add local model triage
+                triaged_articles = articles  # Pass-through for now
+                m.items_out = len(triaged_articles)
+                run.articles_triaged = len(triaged_articles)
+                log.info("%d articles passed triage", len(triaged_articles))
+                run.stages_completed.append("triage")
+
+            # Stage 4: Evaluation
+            with metrics.stage("evaluation") as m:
+                log = get_stage_logger("evaluation", self.logger)
+                log.info("Stage 3: Evaluating articles with Claude...")
+                m.items_in = len(triaged_articles)
+                scored_articles = await self.evaluator.score_batch(triaged_articles)
+                m.api_calls = len(scored_articles)
+                run.articles_scored = len(scored_articles)
+                log.info("Scored %d articles", len(scored_articles))
+
+                # Select top K
+                top_articles = self.evaluator.select_top_k(scored_articles, k=top_k, min_score=min_score)
+                m.items_out = len(top_articles)
+                log.info("Selected top %d articles (score >= %d)", len(top_articles), min_score)
+                run.stages_completed.append("evaluation")
+
+            # Stage 5: Deep Read (Phase 2 - use RSS summary as fallback)
+            with metrics.stage("deep_read") as m:
+                log = get_stage_logger("deep_read", self.logger)
+                log.info("Stage 4: Fetching full content...")
+                m.items_in = len(top_articles)
+                m.items_out = len(top_articles)
+                # For Phase 1, we use RSS summaries
+                # Phase 2 will integrate OpenClaw browser tool
+                log.info("Using RSS summaries (browser integration coming in Phase 2)")
+                run.stages_completed.append("deep_read")
+
+            # Stage 6: Synthesis
+            with metrics.stage("synthesis") as m:
+                log = get_stage_logger("synthesis", self.logger)
+                log.info("Stage 5: Generating pyramid brief...")
+                m.items_in = len(top_articles)
+                brief = await self.pyramid.generate(top_articles)
+                m.api_calls = 1
+                m.items_out = 1
+                log.info("Generated pyramid brief")
+                run.stages_completed.append("synthesis")
+
+            # Write to Obsidian
+            with metrics.stage("obsidian_write") as m:
+                log = get_stage_logger("obsidian", self.logger)
+                log.info("Writing to Obsidian...")
+                m.items_in = 1
+                output_path = self.obsidian.create_daily_brief(brief)
+                m.items_out = 1
+                log.info("Saved to: %s", output_path)
+
+            # Complete run
+            metrics.finish()
+            run.status = "completed"
+            run.completed_at = datetime.now().isoformat()
+            run.metrics = metrics.to_dict()
+            self.state.update_pipeline_run(run)
+
+            self.logger.info(
+                "\n%s", metrics.summary(), extra={"stage": "pipeline"}
+            )
+            self.logger.info(
+                "Articles processed: %d", run.articles_collected, extra={"stage": "pipeline"}
+            )
+            self.logger.info(
+                "Top articles: %d", len(top_articles), extra={"stage": "pipeline"}
+            )
+            self.logger.info(
+                "Output: %s", output_path, extra={"stage": "pipeline"}
+            )
+
+            return run
+
+        except Exception as e:
+            self.logger.error(
+                "Pipeline failed: %s", e, extra={"stage": "pipeline"}
+            )
+            metrics.finish()
+            run.status = "failed"
+            run.error_message = str(e)
+            run.completed_at = datetime.now().isoformat()
+            run.metrics = metrics.to_dict()
+            self.state.update_pipeline_run(run)
+            raise
