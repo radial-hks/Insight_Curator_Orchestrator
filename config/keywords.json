@@ -1,0 +1,56 @@
+{
+  "_comment": "Clarify RSS pipeline configuration. Edit this file to customize filtering behavior without touching Python code.",
+
+  "keywords": {
+    "tech": [
+      "ai", "agent", "agents", "model", "models", "llm", "multimodal",
+      "robot", "robots", "robotics", "openclaw", "cursor", "kimi", "aurora",
+      "dsql", "database", "cloud", "coding", "developer",
+      "开发", "工具", "模型", "大模型", "多模态", "机器人", "智能",
+      "物理", "终端", "芯片", "算力", "基础设施", "视觉", "合成数据",
+      "仿真", "亚马逊", "aws", "手机", "编程", "数据库"
+    ],
+    "low_signal": [
+      "相册", "春秋", "日夜", "摄影", "生活", "旅游", "品牌", "鸭科夫"
+    ],
+    "research": [
+      "cvpr", "研究", "团队", "先验", "视觉", "多模态", "校准", "数据"
+    ],
+    "tooling": [
+      "openclaw", "agent", "agents", "开发", "工具", "数据库",
+      "dsql", "playground", "coding", "cursor", "kimi", "workflow", "协作"
+    ],
+    "product": [
+      "发布", "推出", "升级", "上线", "launch", "announced", "expands",
+      "支持", "整合", "connector"
+    ],
+    "risk": [
+      "danger", "dangerous", "风险", "安全", "cost", "expensive", "校准", "置信度"
+    ]
+  },
+
+  "sources": {
+    "_comment": "bonus and penalty are applied independently and then summed. A source can have both (e.g. infoq.cn gets +4 for relevance but -1 to reduce over-representation), resulting in a net score.",
+    "bonus": {
+      "qbitai.com": 5,
+      "infoq.com": 5,
+      "infoq.cn": 4,
+      "36kr.com": 3,
+      "blog.cloudflare.com": 5,
+      "blog.bytebytego.com": 4,
+      "ruanyifeng.com": 4,
+      "sspai.com": 2,
+      "moonvy.com": 2,
+      "mittrchina.com": 2
+    },
+    "penalty": {
+      "supertechfans.com": 12,
+      "infoq.cn": 1
+    }
+  },
+
+  "thresholds": {
+    "information_density_floor": 0,
+    "claim_evidence_floor": -3
+  }
+}

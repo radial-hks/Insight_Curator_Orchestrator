@@ -1,0 +1,36 @@
+pipeline:
+  # Collection settings
+  batch_size: 50
+
+  # Evaluation settings
+  top_k: 10
+  min_score: 70
+
+  # Stages to run (in order)
+  stages:
+    - collect
+    - triage
+    - evaluate
+    - synthesize
+
+  # Triage settings (Phase 2)
+  triage:
+    enabled: false
+    mode: keywords  # or "llm"
+    keywords:
+      - AI
+      - ML
+      - LLM
+      - agent
+      - developer
+
+  # Browser settings (Phase 2)
+  browser:
+    enabled: false
+    headless: true
+    timeout: 30
+
+  # Feedback loop settings (Phase 2)
+  feedback:
+    enabled: false
+    scan_days: 7

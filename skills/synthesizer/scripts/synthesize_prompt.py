@@ -5,14 +5,9 @@ Synthesizes preference insights into actionable criteria updates.
 """
 
 import asyncio
-import sys
-from pathlib import Path
 from typing import Dict, Optional
 
-# Add parent directories to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "src"))
-
-from models import ClaudeClient
+from src.models import ClaudeClient
 
 
 class PromptSynthesizer:

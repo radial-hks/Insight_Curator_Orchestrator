@@ -5,16 +5,11 @@ Can be run standalone or imported as a module.
 """
 
 import asyncio
-import sys
 from datetime import datetime
-from pathlib import Path
 from typing import List, Optional
 
-# Add parent directories to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "src"))
-
-from models import ClaudeClient
 from skills.evaluator.scripts.semantic_score import ScoredArticle
+from src.models import ClaudeClient
 
 
 class PyramidGenerator:
@@ -112,6 +107,9 @@ Make it concise, actionable, and focused on insights rather than just summarizin
 - Justification: {score.justification}
 
 Summary: {article.summary}"""
+
+            if include_content and getattr(article, "full_content", None):
+                section += f"\n\nFull Content:\n{article.full_content[:3000]}"
 
             sections.append(section)
 

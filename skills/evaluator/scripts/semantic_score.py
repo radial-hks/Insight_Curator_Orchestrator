@@ -5,18 +5,13 @@ Can be run standalone or imported as a module.
 """
 
 import asyncio
-import sys
-from pathlib import Path
 from typing import List, Optional
 
 from pydantic import BaseModel
 
-# Add parent directories to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / "src"))
-
-from models import ClaudeClient
 from skills.collector import Article
-from state.manager import StateManager
+from src.models import ClaudeClient
+from src.state.manager import StateManager
 
 
 class ArticleScore(BaseModel):
@@ -54,54 +49,27 @@ class Evaluator:
         self.claude = claude_client or ClaudeClient()
 
     async def score_batch(
-        self, articles: List[Article], max_concurrent: int = 5
+        self, articles: List[Article], max_concurrent: int = 3
     ) -> List[ScoredArticle]:
-        """
-        Score multiple articles.
-
-        Args:
-            articles: List of articles to score
-            max_concurrent: Maximum concurrent API calls (not implemented in Phase 1)
-
-        Returns:
-            List of scored articles
-        """
-        # Load current scoring criteria
+        """Score multiple articles concurrently."""
         criteria = self.state.load_scoring_criteria()
+        semaphore = asyncio.Semaphore(max_concurrent)
 
-        scored_articles = []
+        async def _score_with_semaphore(article: Article) -> Optional[ScoredArticle]:
+            async with semaphore:
+                try:
+                    score = await self._score_single(article, criteria)
+                    total = int(score.resonance_score * 0.6 + score.novelty_score * 0.4)
+                    return ScoredArticle(article=article, score=score, total_score=total)
+                except Exception as e:
+                    print(f"Error scoring article '{article.title}': {e}")
+                    return None
 
-        for article in articles:
-            try:
-                score = await self._score_single(article, criteria)
-
-                # Calculate total score (weighted average)
-                total = int(score.resonance_score * 0.6 + score.novelty_score * 0.4)
-
-                scored_article = ScoredArticle(
-                    article=article, score=score, total_score=total
-                )
-
-                scored_articles.append(scored_article)
-
-            except Exception as e:
-                print(f"Error scoring article '{article.title}': {e}")
-                continue
-
-        return scored_articles
+        results = await asyncio.gather(*[_score_with_semaphore(a) for a in articles])
+        return [r for r in results if r is not None]
 
     async def _score_single(self, article: Article, criteria: str) -> ArticleScore:
-        """
-        Score a single article using Claude API.
-
-        Args:
-            article: Article to score
-            criteria: Scoring criteria prompt
-
-        Returns:
-            ArticleScore instance
-        """
-        # Build prompt
+        """Score a single article using Claude API."""
         prompt = f"""Score this article:
 
 Title: {article.title}
@@ -110,8 +78,9 @@ Summary: {article.summary[:500]}
 
 Provide scores as JSON with resonance_score, novelty_score, and justification."""
 
-        # Call Claude API with tool use for structured output
-        response = self.claude.create_message_with_tools(
+        # Run synchronous API call in thread pool for true concurrency
+        response = await asyncio.to_thread(
+            self.claude.create_message_with_tools,
             messages=[{"role": "user", "content": prompt}],
             tools=[
                 {
@@ -125,7 +94,6 @@ Provide scores as JSON with resonance_score, novelty_score, and justification.""
             max_tokens=500,
         )
 
-        # Extract structured output from tool call
         for block in response.content:
             if block.type == "tool_use":
                 return ArticleScore(**block.input)

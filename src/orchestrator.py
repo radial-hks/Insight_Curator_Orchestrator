@@ -1,6 +1,7 @@
 """Pipeline Orchestrator for Insight Curator.
 
-Coordinates the 6-stage pipeline: Collection → Triage → Evaluation → Deep Read → Synthesis.
+Coordinates the 6-stage pipeline:
+Collection → Triage → Evaluation → Deep Read → Synthesis.
 """
 
 from __future__ import annotations
@@ -17,9 +18,10 @@ from skills.miner.scripts.mine_preferences import PreferenceMiner
 from skills.pyramid.scripts.generate_brief import PyramidGenerator
 from skills.scanner.scripts.scan_feedback import ObsidianScanner
 from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+
 from .state.manager import StateManager
 from .state.schemas import PipelineRun
-from .utils.logger import setup_logger, get_stage_logger
+from .utils.logger import get_stage_logger, setup_logger
 from .utils.metrics import PipelineMetrics
 from .utils.obsidian_io import ObsidianIO
 
@@ -57,6 +59,7 @@ class PipelineOrchestrator:
         top_k: int = 10,
         min_score: int = 60,
         enable_evolution: bool = False,
+        dry_run: bool = False,
     ) -> PipelineRun:
         """
         Execute complete pipeline.
@@ -182,20 +185,53 @@ class PipelineOrchestrator:
                 log.info("Scored %d articles", len(scored_articles))
 
                 # Select top K
-                top_articles = self.evaluator.select_top_k(scored_articles, k=top_k, min_score=min_score)
+                top_articles = self.evaluator.select_top_k(
+                    scored_articles, k=top_k, min_score=min_score
+                )
                 m.items_out = len(top_articles)
-                log.info("Selected top %d articles (score >= %d)", len(top_articles), min_score)
+                log.info(
+                    "Selected top %d articles (score >= %d)",
+                    len(top_articles),
+                    min_score,
+                )
                 run.stages_completed.append("evaluation")
 
-            # Stage 5: Deep Read (Phase 2 - use RSS summary as fallback)
+            # Stage 5: Deep Read (browser-based full content extraction)
             with metrics.stage("deep_read") as m:
                 log = get_stage_logger("deep_read", self.logger)
                 log.info("Stage 4: Fetching full content...")
                 m.items_in = len(top_articles)
-                m.items_out = len(top_articles)
-                # For Phase 1, we use RSS summaries
-                # Phase 2 will integrate OpenClaw browser tool
-                log.info("Using RSS summaries (browser integration coming in Phase 2)")
+                has_full_content = False
+
+                try:
+                    from skills.browser.scripts.fetch_content import BrowserExecutor
+
+                    urls = [sa.article.url for sa in top_articles]
+                    async with BrowserExecutor(headless=True, timeout=30) as browser:
+                        results = await browser.fetch_batch(urls)
+
+                    fetched = 0
+                    for sa in top_articles:
+                        content = results.get(sa.article.url)
+                        if content:
+                            sa.article.full_content = content
+                            fetched += 1
+
+                    m.items_out = fetched
+                    has_full_content = fetched > 0
+                    log.info(
+                        "Fetched full content for %d/%d articles",
+                        fetched,
+                        len(top_articles),
+                    )
+                except ImportError:
+                    log.info("Playwright not installed, using RSS summaries")
+                    m.items_out = 0
+                except Exception as e:
+                    log.warning("Browser fetch failed (using RSS summaries): %s", e)
+                    m.errors = 1
+                    m.items_out = 0
+
                 run.stages_completed.append("deep_read")
 
             # Stage 6: Synthesis
@@ -203,7 +239,9 @@ class PipelineOrchestrator:
                 log = get_stage_logger("synthesis", self.logger)
                 log.info("Stage 5: Generating pyramid brief...")
                 m.items_in = len(top_articles)
-                brief = await self.pyramid.generate(top_articles)
+                brief = await self.pyramid.generate(
+                    top_articles, include_full_content=has_full_content
+                )
                 m.api_calls = 1
                 m.items_out = 1
                 log.info("Generated pyramid brief")
@@ -212,11 +250,17 @@ class PipelineOrchestrator:
             # Write to Obsidian
             with metrics.stage("obsidian_write") as m:
                 log = get_stage_logger("obsidian", self.logger)
-                log.info("Writing to Obsidian...")
                 m.items_in = 1
-                output_path = self.obsidian.create_daily_brief(brief)
-                m.items_out = 1
-                log.info("Saved to: %s", output_path)
+                if dry_run:
+                    log.info("DRY RUN - Brief content:")
+                    print("\n" + brief + "\n")
+                    output_path = None
+                    m.items_out = 0
+                else:
+                    log.info("Writing to Obsidian...")
+                    output_path = self.obsidian.create_daily_brief(brief)
+                    m.items_out = 1
+                    log.info("Saved to: %s", output_path)
 
             # Complete run
             metrics.finish()
@@ -229,7 +273,9 @@ class PipelineOrchestrator:
                 "\n%s", metrics.summary(), extra={"stage": "pipeline"}
             )
             self.logger.info(
-                "Articles processed: %d", run.articles_collected, extra={"stage": "pipeline"}
+                "Articles processed: %d",
+                run.articles_collected,
+                extra={"stage": "pipeline"},
             )
             self.logger.info(
                 "Top articles: %d", len(top_articles), extra={"stage": "pipeline"}

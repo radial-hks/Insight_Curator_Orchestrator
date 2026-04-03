@@ -1,0 +1,15 @@
+{
+  "freshrss_url": "${INSIGHT_FRESHRSS_URL}",
+  "batch_size": 50,
+  "supported_domains": {
+    "36kr.com": "36氪",
+    "qbitai.com": "量子位",
+    "infoq.com": "InfoQ",
+    "sspai.com": "少数派",
+    "ruanyifeng.com": "阮一峰",
+    "moonvy.com": "Moonvy",
+    "openai.com": "OpenAI",
+    "anthropic.com": "Anthropic",
+    "blog.google": "Google Blog"
+  }
+}

@@ -1,0 +1,13 @@
+Focus on articles about:
+- Artificial Intelligence and Machine Learning
+- Software Engineering best practices
+- Developer tools and productivity
+- Emerging technologies
+- Startup and product insights
+- Technical deep dives
+
+Exclude articles that are:
+- Pure marketing content
+- Non-technical news without engineering relevance
+- Clickbait titles without substance
+- Duplicate or rehashed content
