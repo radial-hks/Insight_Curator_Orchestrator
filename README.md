@@ -1,86 +1,192 @@
 # Insight Curator
 
-智能信息策展系统 - 6 阶段自动化流水线，从 RSS 收集到 Obsidian 知识沉淀。
+> 自我进化的智能信息策展系统 —— 6 阶段全链路自动化，从 RSS 到 Obsidian 金字塔简报。
 
-## 项目概述
+## 核心理念
 
-Insight Curator 是一个智能信息策展系统，实现从信息收集到知识沉淀的全链路自动化：
+每天面对数百条 RSS 推送，真正值得深读的可能只有 10 篇。Insight Curator 用 **「粗筛 → 精评 → 精读 → 沉淀」** 的级联流水线帮你完成筛选，并从你在 Obsidian 中的阅读反馈里学习偏好，**动态进化打分标准**。
 
-- **6 阶段流水线**：收集 → 粗筛 → 打分 → 挖掘 → 精读 → 沉淀
-- **混合模型策略**：本地模型做粗筛，云端模型 (Claude) 做深度分析
-- **自我进化能力**：从用户阅读反馈中挖掘偏好，动态调整打分标准
-- **金字塔简报**：按照金字塔原理生成结构化日报
+```
+收集(FreshRSS) → 粗筛(关键词) → 打分(Claude) → 精读(Playwright) → 简报(金字塔) → 归档(Obsidian)
+                                        ↑                                                    |
+                                        └──── 偏好挖掘 ← 反馈扫描 ← ──────────────────────────┘
+```
 
-## 架构设计
+## 快速开始
 
-本项目采用**混合架构**：
+### 1. 环境准备
 
-- **核心实现** (`src/`)：Python 模块，提供可测试、可复用的核心逻辑
-- **OpenClaw Skill** (`skills/`)：标准化的调用接口，符合 OpenClaw 规范
+```bash
+# 需要 Python 3.10+，推荐使用 uv 管理虚拟环境
+uv venv && source .venv/bin/activate
 
-这种设计既保证了代码质量，又方便集成到 OpenClaw 生态。
+# 安装核心依赖
+uv pip install -e .
+
+# (可选) 安装开发依赖
+uv pip install -e ".[dev]"
+
+# (可选) 安装浏览器抓取功能
+uv pip install -e ".[browser]"
+playwright install chromium
+```
+
+### 2. 配置环境变量
+
+```bash
+cp .env.example .env
+```
+
+编辑 `.env`，填入必需配置：
+
+```env
+# 必需
+INSIGHT_FRESHRSS_URL=https://your-freshrss.com/api/greader.php
+INSIGHT_FRESHRSS_USER=your_username
+INSIGHT_FRESHRSS_TOKEN=your_api_token
+INSIGHT_OBSIDIAN_ROOT=~/Documents/ObsidianVault
+ANTHROPIC_API_KEY=sk-ant-your-key-here
+
+# 可选 - 流水线参数
+INSIGHT_BATCH_SIZE=50        # 每次拉取文章数
+INSIGHT_TOP_K=10             # 选取 Top K 篇
+INSIGHT_MIN_SCORE=60         # 最低分数阈值
+INSIGHT_LOG_LEVEL=INFO       # 日志级别
+```
+
+### 3. 运行
+
+```bash
+# 执行完整流水线
+python main.py --run
+
+# 试运行（不写入 Obsidian）
+python main.py --run --dry-run
+
+# 开启自我进化（从 Obsidian 反馈学习偏好）
+python main.py --run --enable-evolution
+```
+
+## CLI 完整用法
+
+```
+python main.py [选项]
+
+流水线执行:
+  --run                  运行完整流水线
+  --batch-size N         拉取文章数量 (默认: 50)
+  --top-k N              选取 Top K 篇文章 (默认: 10)
+  --min-score N          最低分数阈值 (默认: 60)
+  --enable-evolution     开启自我进化（从阅读反馈更新打分标准）
+  --dry-run              试运行，简报输出到终端而非 Obsidian
+
+运维控制:
+  --force                强制运行（即使今日简报已存在）
+  --no-lock              跳过文件锁（不建议在 cron 中使用）
+  --env-file PATH        指定环境变量文件 (默认: .env)
+  --project-path PATH    指定项目根路径
+
+状态查询:
+  --show-criteria        显示当前打分标准
+  --rollback-criteria V  回滚打分标准到指定版本
+  --status               显示上次运行状态
+```
+
+## 流水线架构
+
+### 6 阶段流水线
+
+| 阶段 | 模块 | 引擎 | 说明 |
+|:---:|------|------|------|
+| 0 | 自我进化 | Scanner → Miner → Synthesizer | 扫描 Obsidian 反馈 → 挖掘偏好 → 重写打分标准 |
+| 1 | 收集 | `Collector` (FreshRSS API) | 增量拉取，游标防重复 |
+| 2 | 粗筛 | `Triage` (关键词) | 正则匹配，快速过滤噪音 |
+| 3 | 打分 | `Evaluator` (Claude API) | 共鸣度 + 新颖度双维度，并发评估 |
+| 4 | 精读 | `BrowserExecutor` (Playwright) | 无头浏览器全文抓取，失败降级为 RSS 摘要 |
+| 5 | 沉淀 | `PyramidGenerator` + `ObsidianIO` | 金字塔简报生成，原子写入 Obsidian |
+
+### 自我进化闭环
+
+系统通过读取你在 Obsidian 中的行为信号来进化：
+
+- ✅ **勾选的文章** → 高价值信号（提升相似主题权重）
+- ❌ **未勾选的文章** → 低价值信号（降低相似主题权重）
+- 🖍 **高亮段落** → 精准兴趣点
+- 🏷 **手动标签** → 显式偏好声明
+- ✏️ **文件编辑** → 深度参与信号
+
+这些信号被 `PreferenceMiner` 聚合为偏好画像，再由 `PromptSynthesizer` 重写 `scoring_criteria.md`。
 
 ## 项目结构
 
 ```
 Insight_Curator_Orchestrator/
-├── src/                      # 核心Python模块
-│   ├── skills/              # 功能模块
-│   │   ├── collector.py     # RSS 收集
-│   │   ├── evaluator.py     # 语义打分
-│   │   └── pyramid.py       # 简报生成
-│   ├── models/              # 模型客户端
-│   ├── state/               # 状态管理
-│   ├── utils/               # 工具函数
-│   └── orchestrator.py      # 主控编排
+├── main.py                          # CLI 入口
+├── pyproject.toml                   # 项目配置与依赖
+├── .env.example                     # 环境变量模板
 │
-├── skills/                   # OpenClaw Skills
-│   └── insight-pipeline/    # 主 Skill
-│       ├── SKILL.md         # Skill 定义
-│       ├── scripts/         # 可执行脚本
-│       │   └── run_pipeline.py
-│       └── references/      # 参考文档
-│           └── architecture.md
+├── src/                             # 核心引擎
+│   ├── orchestrator.py              # 主控编排器（6 阶段调度）
+│   ├── models/                      # LLM 客户端
+│   │   ├── base.py                  # BaseLLMClient 抽象接口
+│   │   └── claude_client.py         # Claude API 封装
+│   ├── config/
+│   │   └── manager.py               # Pydantic 配置管理
+│   ├── state/
+│   │   ├── manager.py               # 持久化状态（原子写入、游标、版本化）
+│   │   └── schemas.py               # 数据模型定义
+│   └── utils/
+│       ├── logger.py                # 结构化日志（阶段 Emoji 格式化）
+│       ├── metrics.py               # 流水线指标追踪
+│       ├── obsidian_io.py           # Obsidian 文件读写
+│       └── scheduler.py             # 文件锁 + 幂等性守卫
 │
-├── config/                  # 配置文件
-├── memory/                  # 持久化状态
-├── logs/                    # 日志
-├── main.py                  # CLI 入口
-└── README.md
+├── skills/                          # 功能模块（可独立调用）
+│   ├── collector/                   # RSS 收集器
+│   │   └── scripts/fetch_rss.py
+│   ├── evaluator/                   # Claude 语义打分
+│   │   └── scripts/semantic_score.py
+│   ├── pyramid/                     # 金字塔简报生成
+│   │   └── scripts/generate_brief.py
+│   ├── browser/                     # Playwright 全文抓取
+│   │   └── scripts/fetch_content.py
+│   ├── scanner/                     # Obsidian 反馈扫描
+│   │   └── scripts/scan_feedback.py
+│   ├── miner/                       # 偏好挖掘
+│   │   └── scripts/mine_preferences.py
+│   ├── synthesizer/                 # Prompt 重写
+│   │   └── scripts/synthesize_prompt.py
+│   ├── triage/                      # 关键词粗筛
+│   │   └── scripts/local_triage.py
+│   └── orchestrator/                # 独立编排脚本
+│       └── scripts/run_pipeline.py
+│
+├── config/                          # 全局配置
+│   ├── keywords.json                # 粗筛关键词
+│   └── com.insight-curator.plist    # macOS launchd 调度模板
+│
+├── memory/                          # 持久化状态（运行时生成）
+│   ├── rss_cursor.json              # RSS 增量游标
+│   ├── scoring_criteria.md          # 动态打分标准（自我进化）
+│   └── logs/                        # 运行日志与历史版本
+│
+├── tests/                           # 测试套件 (45 tests)
+│   ├── test_state_manager.py        # 状态管理 (16 tests)
+│   ├── test_collector.py            # RSS 解析 (6 tests)
+│   ├── test_evaluator.py            # 打分逻辑 (8 tests)
+│   ├── test_obsidian_io.py          # 文件读写 (7 tests)
+│   ├── test_pipeline.py             # 集成测试 (4 tests)
+│   └── test_scheduler.py            # 调度锁 (4 tests)
+│
+└── logs/                            # 运行日志（运行时生成）
 ```
-
-## 核心功能
-
-### 阶段 1: 收集 (Collection)
-- 从 FreshRSS 增量拉取 RSS 文章
-- 支持游标管理，避免重复拉取
-
-### 阶段 2: 粗筛 (Triage)
-- Phase 1: 关键词过滤
-- Phase 2: 本地模型粗筛（计划中）
-
-### 阶段 3: 打分 (Evaluation)
-- 使用 Claude API 进行语义打分
-- 评分维度：共鸣度 (Resonance) + 新颖度 (Novelty)
-- 动态打分标准（支持自我进化）
-
-### 阶段 4: 挖掘 (Mining)
-- Phase 2 功能：从 Obsidian 反馈中挖掘偏好
-
-### 阶段 5: 精读 (Deep Read)
-- Phase 2 功能：使用 OpenClaw 浏览器抓取全文
-- Phase 1 使用 RSS 摘要作为 fallback
-
-### 阶段 6: 沉淀 (Synthesis)
-- 生成金字塔结构简报
-- 原子写入 Obsidian vault
 
 ## 输出示例
 
-生成的日报结构：
+生成的 Obsidian 日报 (`Agent_Inbox/Daily_Brief_2026-04-03.md`)：
 
 ```markdown
-# 📊 Daily Brief - 2026-03-29
+# 📊 Daily Brief - 2026-04-03
 
 ## 🔝 塔尖 (Core Conclusions)
 - Agent 编排框架正在从对话式向状态图演进
@@ -88,84 +194,99 @@ Insight_Curator_Orchestrator/
 
 ## 🎯 塔腰 (Thematic Clusters)
 ### Agent 编排
-- [LangGraph vs AutoGen 对比](url) - 打分 95
-- [多 Agent 协作模式](url) - 打分 88
+- [LangGraph vs AutoGen 对比](url) - 95分
+- [多 Agent 协作模式](url) - 88分
+
+### 模型推理
+- [Claude 4 深度评测](url) - 92分
 
 ## 📝 塔基 (Action Items)
 - [ ] 尝试 LangGraph 实现 pipeline
 - [ ] 测试 Ollama Qwen2.5 在 M4 上的性能
 ```
 
-## 开发阶段
+## 定时调度 (macOS)
 
-### Phase 1 (当前): MVP
-- ✅ RSS 收集
-- ✅ 关键词过滤
-- ✅ Claude API 打分
-- ✅ 金字塔简报生成
-- ✅ Obsidian 写入
+使用 launchd 实现每日自动运行：
 
-### Phase 2 (计划中): 完整功能
-- ⏳ 本地模型粗筛 (omlx/Qwen)
-- ⏳ 自我进化闭环
-- ⏳ 浏览器全文抓取 (OpenClaw)
+```bash
+# 1. 编辑 plist 模板，修改路径
+vim config/com.insight-curator.plist
 
-### Phase 3 (计划中): OpenClaw 集成
-- ⏳ 迁移到 OpenClaw 生态
-- ⏳ Telegram 交互命令
-- ⏳ 定时调度
+# 2. 安装到 launchd
+cp config/com.insight-curator.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.insight-curator.plist
 
-## 配置说明
+# 3. 查看状态
+launchctl list | grep insight
 
-### 关键词配置
-
-`config/keywords.json` 定义了过滤关键词：
-
-```json
-{
-  "keywords": {
-    "tech": ["AI", "LLM", "Agent", "架构", "分布式"],
-    "low_signal": ["世界杯", "八卦", "明星"],
-    "research": ["论文", "研究", "实验"],
-    "tooling": ["工具", "SDK", "API", "开源"]
-  }
-}
+# 4. 卸载
+launchctl unload ~/Library/LaunchAgents/com.insight-curator.plist
 ```
 
-### 打分标准
+默认调度时间为每天 **08:00**，可在 plist 中修改。
 
-初始打分标准存储在 `memory/scoring_criteria.md`，会在 Phase 2 实现自我进化后动态更新。
+## 开发指南
+
+### 运行测试
+
+```bash
+# 全部测试
+pytest
+
+# 带详细输出
+pytest -v
+
+# 单个文件
+pytest tests/test_evaluator.py
+```
+
+### 代码检查
+
+```bash
+# Lint
+ruff check src/ skills/ main.py tests/
+
+# 格式化
+black src/ skills/ main.py tests/
+```
+
+### 架构决策
+
+| 决策 | 选择 | 理由 |
+|------|------|------|
+| 包管理 | editable install (`pip install -e .`) | 统一导入路径，无 `sys.path` hack |
+| LLM 客户端 | 共享 `ClaudeClient` + 依赖注入 | 避免重复初始化，便于测试 mock |
+| 配置 | Pydantic + 环境变量优先 | 类型安全，部署灵活 |
+| 持久化 | 原子写入 (`.tmp` → `rename`) | 防止写入中断导致数据损坏 |
+| 并发 | `asyncio.Semaphore` + `gather` | 控制 API 并发度，提升吞吐 |
+| 浏览器 | Playwright + 熔断器 | 性能好，自带重试降级 |
 
 ## 故障排查
 
-### 常见问题
-
-**Q: 提示找不到环境变量**
-A: 确保 `.env` 文件存在且已填入所有必需配置
-
-**Q: FreshRSS 连接失败**
-A: 检查 URL、用户名和 API Token 是否正确
-
-**Q: Claude API 报错**
-A: 检查 API Key 是否有效，是否有足够额度
-
-**Q: Obsidian 写入失败**
-A: 检查 `INSIGHT_OBSIDIAN_ROOT` 路径是否正确
+| 问题 | 排查方向 |
+|------|----------|
+| `Missing required environment variables` | 检查 `.env` 是否存在且包含所有必需变量 |
+| `FreshRSS 连接失败` | 确认 URL / 用户名 / API Token 正确 |
+| `Claude API 报错` | 检查 `ANTHROPIC_API_KEY` 是否有效 |
+| `Obsidian 写入失败` | 检查 `INSIGHT_OBSIDIAN_ROOT` 路径是否正确 |
+| `Pipeline is already running` | 上次运行未正常退出，删除 `memory/.pipeline.lock` |
+| `Today's brief already exists` | 使用 `--force` 强制重新运行 |
+| `Playwright 未安装` | 执行 `uv pip install -e ".[browser]" && playwright install chromium` |
 
 ## 技术栈
 
-- **Python 3.10+**
-- **Anthropic SDK** (Claude API)
-- **Pydantic** (数据验证)
-- **python-dotenv** (环境变量)
-- **FreshRSS** (RSS 聚合)
+- **Python 3.10+** / asyncio
+- **Anthropic SDK** — Claude API 语义评估
+- **Playwright** — 无头浏览器全文抓取（可选）
+- **Pydantic** — 配置与数据验证
+- **pytest + pytest-asyncio** — 异步测试框架
 
-## 许可证
+## 相关文档
 
-MIT License
+- [架构设计文档](./Insight_Curator_Orchestrator.md) — 全链路设计理念与 Skill 定义
+- [实施计划](./IMPLEMENTATION_PLAN.md) — 分阶段实施记录
 
-## 参考资料
+## License
 
-- [设计文档](./Insight_Curator_Orchestrator.md)
-- [OpenClaw 文档](https://github.com/openclaw/openclaw)
-- [Claude API 文档](https://docs.anthropic.com/)
+MIT
