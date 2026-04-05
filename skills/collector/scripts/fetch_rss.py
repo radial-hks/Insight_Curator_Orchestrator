@@ -4,10 +4,13 @@
 Can be run standalone or imported as a module.
 """
 
+import hashlib
 import html
 import json
+import logging
 import os
 import re
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -18,6 +21,8 @@ from typing import List, Optional
 from urllib.parse import urlparse
 
 from src.state.manager import StateManager
+
+logger = logging.getLogger("insight_curator")
 
 
 @dataclass
@@ -101,9 +106,20 @@ class Collector:
 
             return articles
 
-        except Exception as e:
-            print(f"Error fetching RSS feed: {e}")
+        except urllib.error.HTTPError as e:
+            logger.error("HTTP error fetching RSS (status %d): %s", e.code, e)
+            if e.code in (401, 403):
+                raise
             return []
+        except urllib.error.URLError as e:
+            logger.error("Network error fetching RSS: %s", e)
+            return []
+        except ET.ParseError as e:
+            logger.error("Failed to parse RSS XML: %s", e)
+            return []
+        except Exception as e:
+            logger.error("Unexpected error in RSS collection: %s", e)
+            raise
 
     def _fetch_feed(self, url: str, params: dict) -> str:
         """
@@ -163,7 +179,7 @@ class Collector:
 
             domain = urlparse(link).netloc.lower().replace("www.", "")
 
-            article_id = str(abs(hash(link)))[:16]
+            article_id = hashlib.sha256(link.encode()).hexdigest()[:16]
 
             article = Article(
                 id=article_id,
@@ -217,7 +233,8 @@ def main():
     load_dotenv()
 
     # Initialize state manager
-    state = StateManager()
+    project_root = Path(__file__).resolve().parents[3]
+    state = StateManager(project_root / "memory")
 
     # Initialize collector
     collector = Collector(state)

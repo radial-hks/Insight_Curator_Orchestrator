@@ -8,8 +8,8 @@
 
 ```
 收集(FreshRSS) → 粗筛(关键词) → 打分(Claude) → 精读(Playwright) → 简报(金字塔) → 归档(Obsidian)
-                                        ↑                                                    |
-                                        └──── 偏好挖掘 ← 反馈扫描 ← ──────────────────────────┘
+                                      ↑                                                    |
+                                      └──── 偏好挖掘 ← 反馈扫描 ← ──────────────────────────┘
 ```
 
 ## 快速开始
@@ -48,10 +48,14 @@ INSIGHT_OBSIDIAN_ROOT=~/Documents/ObsidianVault
 ANTHROPIC_API_KEY=sk-ant-your-key-here
 
 # 可选 - 流水线参数
-INSIGHT_BATCH_SIZE=50        # 每次拉取文章数
-INSIGHT_TOP_K=10             # 选取 Top K 篇
-INSIGHT_MIN_SCORE=60         # 最低分数阈值
-INSIGHT_LOG_LEVEL=INFO       # 日志级别
+INSIGHT_BATCH_SIZE=50              # 每次拉取文章数 (默认: 50)
+INSIGHT_TOP_K=10                   # 选取 Top K 篇 (默认: 10)
+INSIGHT_MIN_SCORE=60               # 最低分数阈值 (默认: 60)
+INSIGHT_MAX_CONCURRENT=3           # 最大并发 API 调用 (默认: 3)
+INSIGHT_CLAUDE_MODEL=claude-sonnet-4-20250514  # Claude 模型 (默认: claude-sonnet-4-20250514)
+INSIGHT_ENABLE_EVOLUTION=false     # 开启自我进化 (默认: false)
+INSIGHT_ENABLE_BROWSER=false       # 开启浏览器全文抓取 (默认: false)
+INSIGHT_LOG_LEVEL=INFO             # 日志级别 (默认: INFO)
 ```
 
 ### 3. 运行
@@ -99,11 +103,20 @@ python main.py [选项]
 | 阶段 | 模块 | 引擎 | 说明 |
 |:---:|------|------|------|
 | 0 | 自我进化 | Scanner → Miner → Synthesizer | 扫描 Obsidian 反馈 → 挖掘偏好 → 重写打分标准 |
-| 1 | 收集 | `Collector` (FreshRSS API) | 增量拉取，游标防重复 |
-| 2 | 粗筛 | `Triage` (关键词) | 正则匹配，快速过滤噪音 |
-| 3 | 打分 | `Evaluator` (Claude API) | 共鸣度 + 新颖度双维度，并发评估 |
-| 4 | 精读 | `BrowserExecutor` (Playwright) | 无头浏览器全文抓取，失败降级为 RSS 摘要 |
+| 1 | 收集 | `Collector` (FreshRSS API) | 增量拉取，游标防重复，确定性 SHA-256 ID |
+| 2 | 粗筛 | `TriageEngine` (关键词) | 基于 `keywords.json` 的关键词过滤，空结果自动回退 |
+| 3 | 打分 | `Evaluator` (Claude API) | 共鸣度 + 新颖度双维度，并发评估，来源加权 |
+| 4 | 精读 | `BrowserExecutor` (Playwright) | 无头浏览器全文抓取，域名熔断 + 降级为 RSS 摘要 |
 | 5 | 沉淀 | `PyramidGenerator` + `ObsidianIO` | 金字塔简报生成，原子写入 Obsidian |
+
+### 评分机制
+
+每篇文章在两个维度上打分 (0-100)：
+
+- **共鸣度 (Resonance)** — 与用户兴趣的匹配程度，权重 60%
+- **新颖度 (Novelty)** — 提供的新信息量，权重 40%
+
+最终分数 = `resonance × 0.6 + novelty × 0.4`，再叠加 `keywords.json` 中的来源加分/扣分（如 `arxiv.org +10`），上下限 0-100。
 
 ### 自我进化闭环
 
@@ -129,13 +142,14 @@ Insight_Curator_Orchestrator/
 │   ├── orchestrator.py              # 主控编排器（6 阶段调度）
 │   ├── models/                      # LLM 客户端
 │   │   ├── base.py                  # BaseLLMClient 抽象接口
-│   │   └── claude_client.py         # Claude API 封装
+│   │   └── claude_client.py         # Claude API 封装（指数退避重试）
 │   ├── config/
 │   │   └── manager.py               # Pydantic 配置管理
 │   ├── state/
 │   │   ├── manager.py               # 持久化状态（原子写入、游标、版本化）
 │   │   └── schemas.py               # 数据模型定义
 │   └── utils/
+│       ├── io.py                    # 共享原子写入工具
 │       ├── logger.py                # 结构化日志（阶段 Emoji 格式化）
 │       ├── metrics.py               # 流水线指标追踪
 │       ├── obsidian_io.py           # Obsidian 文件读写
@@ -143,11 +157,17 @@ Insight_Curator_Orchestrator/
 │
 ├── skills/                          # 功能模块（可独立调用）
 │   ├── collector/                   # RSS 收集器
-│   │   └── scripts/fetch_rss.py
+│   │   ├── scripts/fetch_rss.py
+│   │   └── config/rss_sources.json
 │   ├── evaluator/                   # Claude 语义打分
-│   │   └── scripts/semantic_score.py
+│   │   ├── scripts/semantic_score.py
+│   │   └── config/scoring_criteria.md
+│   ├── triage/                      # 关键词粗筛
+│   │   ├── scripts/local_triage.py
+│   │   └── config/triage_prompt.txt
 │   ├── pyramid/                     # 金字塔简报生成
-│   │   └── scripts/generate_brief.py
+│   │   ├── scripts/generate_brief.py
+│   │   └── templates/pyramid_brief.md
 │   ├── browser/                     # Playwright 全文抓取
 │   │   └── scripts/fetch_content.py
 │   ├── scanner/                     # Obsidian 反馈扫描
@@ -156,29 +176,29 @@ Insight_Curator_Orchestrator/
 │   │   └── scripts/mine_preferences.py
 │   ├── synthesizer/                 # Prompt 重写
 │   │   └── scripts/synthesize_prompt.py
-│   ├── triage/                      # 关键词粗筛
-│   │   └── scripts/local_triage.py
-│   └── orchestrator/                # 独立编排脚本
-│       └── scripts/run_pipeline.py
+│   └── orchestrator/                # 编排配置
+│       ├── config/pipeline.yaml
+│       └── scripts/run_today.sh
 │
 ├── config/                          # 全局配置
-│   ├── keywords.json                # 粗筛关键词
+│   ├── keywords.json                # 粗筛关键词 + 来源加权
 │   └── com.insight-curator.plist    # macOS launchd 调度模板
 │
 ├── memory/                          # 持久化状态（运行时生成）
 │   ├── rss_cursor.json              # RSS 增量游标
 │   ├── scoring_criteria.md          # 动态打分标准（自我进化）
+│   ├── buffer/                      # 阶段间中间数据
 │   └── logs/                        # 运行日志与历史版本
+│       ├── pipeline_runs/           # 流水线运行记录
+│       └── history_prompts/         # 打分标准版本历史
 │
-├── tests/                           # 测试套件 (45 tests)
-│   ├── test_state_manager.py        # 状态管理 (16 tests)
-│   ├── test_collector.py            # RSS 解析 (6 tests)
-│   ├── test_evaluator.py            # 打分逻辑 (8 tests)
-│   ├── test_obsidian_io.py          # 文件读写 (7 tests)
-│   ├── test_pipeline.py             # 集成测试 (4 tests)
-│   └── test_scheduler.py            # 调度锁 (4 tests)
-│
-└── logs/                            # 运行日志（运行时生成）
+└── tests/                           # 测试套件 (45 tests)
+    ├── test_state_manager.py        # 状态管理 (16 tests)
+    ├── test_collector.py            # RSS 解析 (6 tests)
+    ├── test_evaluator.py            # 打分逻辑 (8 tests)
+    ├── test_obsidian_io.py          # 文件读写 (7 tests)
+    ├── test_pipeline.py             # 集成测试 (4 tests)
+    └── test_scheduler.py            # 调度锁 (4 tests)
 ```
 
 ## 输出示例
@@ -248,7 +268,7 @@ pytest tests/test_evaluator.py
 ruff check src/ skills/ main.py tests/
 
 # 格式化
-black src/ skills/ main.py tests/
+ruff format src/ skills/ main.py tests/
 ```
 
 ### 架构决策
@@ -257,10 +277,33 @@ black src/ skills/ main.py tests/
 |------|------|------|
 | 包管理 | editable install (`pip install -e .`) | 统一导入路径，无 `sys.path` hack |
 | LLM 客户端 | 共享 `ClaudeClient` + 依赖注入 | 避免重复初始化，便于测试 mock |
+| API 可靠性 | 指数退避重试（3 次 / 基础 1s） | RateLimit + 5xx 自动重试，4xx 快速失败 |
 | 配置 | Pydantic + 环境变量优先 | 类型安全，部署灵活 |
-| 持久化 | 原子写入 (`.tmp` → `rename`) | 防止写入中断导致数据损坏 |
+| 持久化 | 原子写入 (`tempfile` → `os.rename`) | 防止写入中断导致数据损坏 |
 | 并发 | `asyncio.Semaphore` + `gather` | 控制 API 并发度，提升吞吐 |
-| 浏览器 | Playwright + 熔断器 | 性能好，自带重试降级 |
+| 异步兼容 | `asyncio.to_thread()` 包装同步 SDK | 不阻塞事件循环 |
+| 浏览器 | Playwright + 域名熔断器 | 性能好，连续 3 次失败自动跳过该域名 |
+| 文章 ID | SHA-256 哈希 (确定性) | 跨进程稳定，避免 `hash()` 随机化 |
+
+### 关键词配置
+
+`config/keywords.json` 控制粗筛和来源加权：
+
+```json
+{
+  "keywords": {
+    "tech": ["LLM", "agent", "RAG", "distributed"],
+    "exclude": ["sponsored", "advertisement"]
+  },
+  "sources": {
+    "bonus": { "arxiv.org": 10 },
+    "penalty": { "medium.com": 5 }
+  }
+}
+```
+
+- `keywords.tech` — Phase 2 粗筛关键词，命中任一则保留
+- `sources.bonus/penalty` — Phase 3 打分时叠加到总分上
 
 ## 故障排查
 
@@ -268,7 +311,7 @@ black src/ skills/ main.py tests/
 |------|----------|
 | `Missing required environment variables` | 检查 `.env` 是否存在且包含所有必需变量 |
 | `FreshRSS 连接失败` | 确认 URL / 用户名 / API Token 正确 |
-| `Claude API 报错` | 检查 `ANTHROPIC_API_KEY` 是否有效 |
+| `Claude API 报错` | 检查 `ANTHROPIC_API_KEY` 是否有效，API 会自动重试 RateLimit |
 | `Obsidian 写入失败` | 检查 `INSIGHT_OBSIDIAN_ROOT` 路径是否正确 |
 | `Pipeline is already running` | 上次运行未正常退出，删除 `memory/.pipeline.lock` |
 | `Today's brief already exists` | 使用 `--force` 强制重新运行 |
@@ -277,10 +320,11 @@ black src/ skills/ main.py tests/
 ## 技术栈
 
 - **Python 3.10+** / asyncio
-- **Anthropic SDK** — Claude API 语义评估
+- **Anthropic SDK** — Claude API 语义评估（指数退避重试）
 - **Playwright** — 无头浏览器全文抓取（可选）
-- **Pydantic** — 配置与数据验证
+- **Pydantic v2** — 配置与数据验证
 - **pytest + pytest-asyncio** — 异步测试框架
+- **ruff** — Lint + 格式化
 
 ## 相关文档
 

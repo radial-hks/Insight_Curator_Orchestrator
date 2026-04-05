@@ -12,14 +12,6 @@ class RssCursor(BaseModel):
     updated_at: str
 
 
-class ArticleScore(BaseModel):
-    """Structured output schema for article scoring."""
-
-    resonance_score: int  # 0-100
-    novelty_score: int  # 0-100
-    justification: str
-
-
 class PreferenceSignal(BaseModel):
     """Preference signal extracted from user feedback."""
 

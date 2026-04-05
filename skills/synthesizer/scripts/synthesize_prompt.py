@@ -50,7 +50,8 @@ Generate an updated scoring criteria prompt that:
 
 Return only the updated criteria text, nothing else."""
 
-        response = self.claude.create_message(
+        response = await asyncio.to_thread(
+            self.claude.create_message,
             messages=[{"role": "user", "content": prompt}],
             max_tokens=2000,
         )

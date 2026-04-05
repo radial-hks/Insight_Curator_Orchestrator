@@ -52,7 +52,9 @@ class PipelineMetrics:
         ]
         for s in self.stages:
             lines.append(
-                f"{s.name:<20} {s.duration_s:>7.1f}s {s.items_in:>6} {s.items_out:>6} {s.api_calls:>6} {s.errors:>5}"
+                f"{s.name:<20} {s.duration_s:>7.1f}s"
+                f" {s.items_in:>6} {s.items_out:>6}"
+                f" {s.api_calls:>6} {s.errors:>5}"
             )
         lines.append("-" * 55)
         lines.append(

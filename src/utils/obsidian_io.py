@@ -6,10 +6,11 @@ Handles atomic file writes to Obsidian vault.
 from __future__ import annotations
 
 import os
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+from .io import atomic_write_file
 
 
 class ObsidianIO:
@@ -46,27 +47,8 @@ class ObsidianIO:
             Path to written file
         """
         target_path = self.inbox_path / filename
-
-        # Create temp file in same directory (ensures same filesystem)
-        fd, temp_path = tempfile.mkstemp(
-            suffix=".md", dir=self.inbox_path, prefix=f".tmp_{Path(filename).stem}"
-        )
-
-        try:
-            # Write to temp file
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(content)
-
-            # Atomic rename
-            os.rename(temp_path, target_path)
-
-            return target_path
-
-        except Exception:
-            # Cleanup temp file on failure
-            if os.path.exists(temp_path):
-                os.unlink(temp_path)
-            raise
+        atomic_write_file(target_path, content)
+        return target_path
 
     def create_daily_brief(self, content: str, date: Optional[datetime] = None) -> Path:
         """

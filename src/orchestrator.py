@@ -6,8 +6,8 @@ Collection → Triage → Evaluation → Deep Read → Synthesis.
 
 from __future__ import annotations
 
+import json
 import os
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -18,6 +18,7 @@ from skills.miner.scripts.mine_preferences import PreferenceMiner
 from skills.pyramid.scripts.generate_brief import PyramidGenerator
 from skills.scanner.scripts.scan_feedback import ObsidianScanner
 from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+from skills.triage.scripts.local_triage import TriageEngine
 
 from .state.manager import StateManager
 from .state.schemas import PipelineRun
@@ -45,13 +46,27 @@ class PipelineOrchestrator:
 
         self.project_path = Path(project_path)
 
+        # Load keyword config for triage and source scoring
+        self._keywords_config = self._load_keywords_config()
+
         # Initialize components
         self.logger = setup_logger(log_dir=self.project_path / "logs")
         self.state = StateManager(self.project_path / "memory")
         self.collector = Collector(self.state)
-        self.evaluator = Evaluator(self.state)
+        self.evaluator = Evaluator(
+            self.state,
+            source_config=self._keywords_config.get("sources", {}),
+        )
         self.pyramid = PyramidGenerator()
         self.obsidian = ObsidianIO()
+
+    def _load_keywords_config(self) -> dict:
+        """Load keywords config for triage and source scoring."""
+        kw_path = self.project_path / "config" / "keywords.json"
+        if kw_path.exists():
+            with open(kw_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        return {"keywords": {}, "sources": {}, "thresholds": {}}
 
     async def run(
         self,
@@ -100,16 +115,15 @@ class PipelineOrchestrator:
 
                         if signals:
                             miner = PreferenceMiner()
-                            preferences = miner.mine(
-                                [asdict(s) for s in signals]
-                            )
+                            raw_preferences = miner.mine(signals)
+                            preferences = miner.to_dict(raw_preferences)
                             log.info("Mined preferences from %d signals", len(signals))
 
                             has_meaningful_data = any(
                                 preferences.get(k)
                                 for k in (
                                     "high_resonance_keywords",
-                                    "topic_clusters",
+                                    "emerging_topics",
                                     "preferred_sources",
                                 )
                             )
@@ -161,17 +175,39 @@ class PipelineOrchestrator:
                 log.info("Collected %d articles", len(articles))
                 run.stages_completed.append("collection")
 
-            # Stage 3: Triage (Phase 1: keyword filtering only)
+            # Stage 3: Triage (keyword filtering)
             with metrics.stage("triage") as m:
                 log = get_stage_logger("triage", self.logger)
                 log.info("Stage 2: Triage (keyword filtering)...")
                 m.items_in = len(articles)
-                # For Phase 1, we'll do simple filtering during evaluation
-                # Phase 2 will add local model triage
-                triaged_articles = articles  # Pass-through for now
+
+                tech_keywords = (
+                    self._keywords_config
+                    .get("keywords", {})
+                    .get("tech", [])
+                )
+                if tech_keywords:
+                    triage = TriageEngine()
+                    triaged_articles = triage.filter_by_keywords(
+                        articles, tech_keywords, mode="include"
+                    )
+                    # Fall back to all articles if triage filters everything
+                    if not triaged_articles:
+                        log.warning(
+                            "Triage filtered all articles, "
+                            "falling back to unfiltered list"
+                        )
+                        triaged_articles = articles
+                else:
+                    triaged_articles = articles
+
                 m.items_out = len(triaged_articles)
                 run.articles_triaged = len(triaged_articles)
-                log.info("%d articles passed triage", len(triaged_articles))
+                log.info(
+                    "%d/%d articles passed triage",
+                    len(triaged_articles),
+                    len(articles),
+                )
                 run.stages_completed.append("triage")
 
             # Stage 4: Evaluation
@@ -252,8 +288,7 @@ class PipelineOrchestrator:
                 log = get_stage_logger("obsidian", self.logger)
                 m.items_in = 1
                 if dry_run:
-                    log.info("DRY RUN - Brief content:")
-                    print("\n" + brief + "\n")
+                    log.info("DRY RUN - Brief output:\n%s", brief)
                     output_path = None
                     m.items_out = 0
                 else:

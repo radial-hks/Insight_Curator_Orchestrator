@@ -30,7 +30,11 @@ class TestScoredArticle:
     def test_total_score(self):
         sa = ScoredArticle(
             article=make_article(),
-            score=ArticleScore(resonance_score=80, novelty_score=70, justification="test"),
+            score=ArticleScore(
+                resonance_score=80,
+                novelty_score=70,
+                justification="test",
+            ),
             total_score=int(80 * 0.6 + 70 * 0.4),
         )
         assert sa.total_score == 76  # 48 + 28
@@ -48,7 +52,9 @@ class TestSelectTopK:
         return ScoredArticle(
             article=make_article(),
             score=ArticleScore(
-                resonance_score=total_score, novelty_score=total_score, justification="test",
+                resonance_score=total_score,
+                novelty_score=total_score,
+                justification="test",
             ),
             total_score=total_score,
         )
@@ -82,7 +88,11 @@ class TestScoreBatch:
         mock_claude = MagicMock()
         mock_block = MagicMock()
         mock_block.type = "tool_use"
-        mock_block.input = {"resonance_score": 85, "novelty_score": 75, "justification": "test"}
+        mock_block.input = {
+            "resonance_score": 85,
+            "novelty_score": 75,
+            "justification": "test",
+        }
         mock_response = MagicMock()
         mock_response.content = [mock_block]
         mock_claude.create_message_with_tools.return_value = mock_response

@@ -13,7 +13,8 @@ SAMPLE_RSS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <item>
   <title>Test Article One</title>
   <link>https://example.com/article1</link>
-  <description>&lt;p&gt;Article &amp; summary with &lt;b&gt;HTML&lt;/b&gt;&lt;/p&gt;</description>
+  <description>&lt;p&gt;Article &amp; summary
+with &lt;b&gt;HTML&lt;/b&gt;&lt;/p&gt;</description>
   <pubDate>Mon, 01 Jan 2024 12:00:00 +0000</pubDate>
 </item>
 <item>
@@ -28,7 +29,8 @@ SAMPLE_RSS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 MALFORMED_RSS = """<?xml version="1.0"?>
 <rss><channel>
 <item><title>No Link</title></item>
-<item><link>https://example.com/nodate</link><title>No Date</title><description>Desc</description></item>
+<item><link>https://example.com/nodate</link>
+<title>No Date</title><description>Desc</description></item>
 </channel></rss>"""
 
 

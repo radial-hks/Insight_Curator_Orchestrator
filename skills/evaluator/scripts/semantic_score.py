@@ -5,6 +5,8 @@ Can be run standalone or imported as a module.
 """
 
 import asyncio
+import logging
+from pathlib import Path
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -12,6 +14,8 @@ from pydantic import BaseModel
 from skills.collector import Article
 from src.models import ClaudeClient
 from src.state.manager import StateManager
+
+logger = logging.getLogger("insight_curator")
 
 
 class ArticleScore(BaseModel):
@@ -37,6 +41,7 @@ class Evaluator:
         self,
         state_manager: StateManager,
         claude_client: Optional[ClaudeClient] = None,
+        source_config: Optional[dict] = None,
     ):
         """
         Initialize evaluator.
@@ -44,9 +49,11 @@ class Evaluator:
         Args:
             state_manager: State manager for loading criteria
             claude_client: Optional shared Claude client instance
+            source_config: Optional source bonus/penalty config from keywords.json
         """
         self.state = state_manager
         self.claude = claude_client or ClaudeClient()
+        self.source_config = source_config or {}
 
     async def score_batch(
         self, articles: List[Article], max_concurrent: int = 3
@@ -59,10 +66,23 @@ class Evaluator:
             async with semaphore:
                 try:
                     score = await self._score_single(article, criteria)
-                    total = int(score.resonance_score * 0.6 + score.novelty_score * 0.4)
-                    return ScoredArticle(article=article, score=score, total_score=total)
+                    total = int(
+                        score.resonance_score * 0.6
+                        + score.novelty_score * 0.4
+                    )
+                    total = self._apply_source_adjustment(
+                        total, article.domain
+                    )
+                    return ScoredArticle(
+                        article=article,
+                        score=score,
+                        total_score=total,
+                    )
                 except Exception as e:
-                    print(f"Error scoring article '{article.title}': {e}")
+                    logger.warning(
+                        "Error scoring article '%s': %s",
+                        article.title, e,
+                    )
                     return None
 
         results = await asyncio.gather(*[_score_with_semaphore(a) for a in articles])
@@ -100,6 +120,14 @@ Provide scores as JSON with resonance_score, novelty_score, and justification.""
 
         raise ValueError("No structured output received from Claude")
 
+    def _apply_source_adjustment(self, total: int, domain: str) -> int:
+        """Apply source bonus/penalty from config."""
+        if not self.source_config:
+            return total
+        bonus = self.source_config.get("bonus", {}).get(domain, 0)
+        penalty = self.source_config.get("penalty", {}).get(domain, 0)
+        return max(0, min(100, total + bonus - penalty))
+
     def select_top_k(
         self, scored_articles: List[ScoredArticle], k: int = 10, min_score: int = 60
     ) -> List[ScoredArticle]:
@@ -133,7 +161,8 @@ async def main():
     from skills.collector import Collector
 
     # Initialize
-    state = StateManager()
+    project_root = Path(__file__).resolve().parents[3]
+    state = StateManager(project_root / "memory")
     collector = Collector(state)
     evaluator = Evaluator(state)
 
@@ -154,7 +183,10 @@ async def main():
     for i, sa in enumerate(top, 1):
         print(f"\n{i}. {sa.article.title}")
         print(f"   Total Score: {sa.total_score}/100")
-        print(f"   Resonance: {sa.score.resonance_score}, Novelty: {sa.score.novelty_score}")
+        print(
+            f"   Resonance: {sa.score.resonance_score}, "
+            f"Novelty: {sa.score.novelty_score}"
+        )
         print(f"   Justification: {sa.score.justification}")
 
 

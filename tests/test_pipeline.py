@@ -11,8 +11,13 @@ from skills.evaluator.scripts.semantic_score import ArticleScore, ScoredArticle
 def make_articles(n=5):
     return [
         Article(
-            id=str(i), title=f"Article {i}", url=f"https://example.com/{i}",
-            summary=f"Summary {i}", timestamp=1000 + i, source="test", domain="example.com",
+            id=str(i),
+            title=f"Article {i}",
+            url=f"https://example.com/{i}",
+            summary=f"Summary {i}",
+            timestamp=1000 + i,
+            source="test",
+            domain="example.com",
         )
         for i in range(n)
     ]
@@ -22,7 +27,11 @@ def make_scored_articles(articles):
     return [
         ScoredArticle(
             article=a,
-            score=ArticleScore(resonance_score=80, novelty_score=70, justification="test"),
+            score=ArticleScore(
+                resonance_score=80,
+                novelty_score=70,
+                justification="test",
+            ),
             total_score=76,
         )
         for a in articles
@@ -50,7 +59,9 @@ class TestPipelineOrchestrator:
             orch.collector.fetch_incremental.return_value = articles
             orch.evaluator.score_batch = AsyncMock(return_value=scored)
             orch.evaluator.select_top_k.return_value = scored[:3]
-            orch.pyramid.generate = AsyncMock(return_value="# Daily Brief\n\nTest content")
+            orch.pyramid.generate = AsyncMock(
+                return_value="# Daily Brief\n\nTest content"
+            )
             orch.obsidian.create_daily_brief.return_value = tmp_path / "brief.md"
 
             yield orch
@@ -70,6 +81,8 @@ class TestPipelineOrchestrator:
         assert run.articles_collected == 0
 
     async def test_pipeline_error_sets_failed(self, mock_orchestrator):
-        mock_orchestrator.collector.fetch_incremental.side_effect = Exception("Network error")
+        mock_orchestrator.collector.fetch_incremental.side_effect = (
+            Exception("Network error")
+        )
         with pytest.raises(Exception, match="Network error"):
             await mock_orchestrator.run()

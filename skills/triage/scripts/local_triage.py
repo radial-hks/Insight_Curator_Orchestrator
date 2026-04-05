@@ -79,7 +79,8 @@ def main():
     from skills.collector import Collector
     from src.state.manager import StateManager
 
-    state = StateManager()
+    project_root = Path(__file__).resolve().parents[3]
+    state = StateManager(project_root / "memory")
     collector = Collector(state)
 
     # Fetch articles

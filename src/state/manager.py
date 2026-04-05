@@ -1,12 +1,11 @@
 """State management for Insight Curator pipeline."""
 
 import json
-import os
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+from ..utils.io import atomic_write_file
 from .schemas import PipelineRun, PreferenceSignal, RssCursor
 
 
@@ -28,8 +27,12 @@ class StateManager:
         self.memory_path.mkdir(parents=True, exist_ok=True)
 
         # Ensure subdirectories exist
-        (self.memory_path / "logs" / "pipeline_runs").mkdir(parents=True, exist_ok=True)
-        (self.memory_path / "logs" / "history_prompts").mkdir(parents=True, exist_ok=True)
+        (self.memory_path / "logs" / "pipeline_runs").mkdir(
+            parents=True, exist_ok=True
+        )
+        (self.memory_path / "logs" / "history_prompts").mkdir(
+            parents=True, exist_ok=True
+        )
         (self.memory_path / "buffer").mkdir(parents=True, exist_ok=True)
 
     def _atomic_write(self, path: Path, data: Any) -> None:
@@ -40,26 +43,7 @@ class StateManager:
             path: Target file path
             data: Data to write (will be converted to JSON if not string)
         """
-        # Create temp file in same directory (ensures same filesystem)
-        fd, temp_path = tempfile.mkstemp(
-            suffix=".tmp", dir=path.parent, prefix=f".tmp_{path.stem}"
-        )
-
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                if isinstance(data, str):
-                    f.write(data)
-                else:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-
-            # Atomic rename
-            os.rename(temp_path, path)
-
-        except Exception:
-            # Cleanup temp file on failure
-            if os.path.exists(temp_path):
-                os.unlink(temp_path)
-            raise
+        atomic_write_file(path, data)
 
     def _read_json(self, path: Path) -> Optional[dict]:
         """
@@ -121,7 +105,9 @@ class StateManager:
 
         return criteria_file.read_text(encoding="utf-8")
 
-    def save_scoring_criteria(self, content: str, version: Optional[str] = None) -> None:
+    def save_scoring_criteria(
+        self, content: str, version: Optional[str] = None
+    ) -> None:
         """
         Save updated scoring criteria with version backup.
 
@@ -138,7 +124,10 @@ class StateManager:
         if version is None:
             version = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-        history_file = self.memory_path / "logs" / "history_prompts" / f"criteria_{version}.md"
+        history_file = (
+            self.memory_path / "logs" / "history_prompts"
+            / f"criteria_{version}.md"
+        )
         self._atomic_write(history_file, content)
 
     def _default_scoring_criteria(self) -> str:

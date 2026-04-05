@@ -81,24 +81,35 @@ class ConfigManager:
             top_k=int(os.environ.get("INSIGHT_TOP_K", "10")),
             min_score=int(os.environ.get("INSIGHT_MIN_SCORE", "60")),
             max_concurrent=int(os.environ.get("INSIGHT_MAX_CONCURRENT", "3")),
-            enable_evolution=os.environ.get("INSIGHT_ENABLE_EVOLUTION", "").lower() in ("1", "true", "yes"),
-            enable_browser=os.environ.get("INSIGHT_ENABLE_BROWSER", "").lower() in ("1", "true", "yes"),
+            enable_evolution=os.environ.get(
+                "INSIGHT_ENABLE_EVOLUTION", ""
+            ).lower() in ("1", "true", "yes"),
+            enable_browser=os.environ.get(
+                "INSIGHT_ENABLE_BROWSER", ""
+            ).lower() in ("1", "true", "yes"),
         )
 
         # 3. Model config
         model = ModelConfig(
-            claude_model=os.environ.get("INSIGHT_CLAUDE_MODEL", ModelConfig.model_fields["claude_model"].default),
+            claude_model=os.environ.get(
+                "INSIGHT_CLAUDE_MODEL",
+                ModelConfig.model_fields["claude_model"].default,
+            ),
             claude_api_key=os.environ.get("ANTHROPIC_API_KEY"),
             local_model=os.environ.get("INSIGHT_LOCAL_MODEL"),
         )
 
         # 4. Optional YAML override (env vars take precedence)
-        yaml_path = self.project_root / "skills" / "orchestrator" / "config" / "pipeline.yaml"
+        yaml_path = (
+            self.project_root / "skills" / "orchestrator"
+            / "config" / "pipeline.yaml"
+        )
         if yaml_path.exists():
             yaml_overrides = self._load_yaml(yaml_path)
             if "pipeline" in yaml_overrides:
                 for k, v in yaml_overrides["pipeline"].items():
-                    if hasattr(pipeline, k) and os.environ.get(f"INSIGHT_{k.upper()}") is None:
+                    env_key = f"INSIGHT_{k.upper()}"
+                    if hasattr(pipeline, k) and os.environ.get(env_key) is None:
                         setattr(pipeline, k, v)
 
         return AppConfig(
@@ -141,9 +152,15 @@ class ConfigManager:
             warnings.append("ANTHROPIC_API_KEY is not set")
 
         if cfg.pipeline.enable_evolution:
-            warnings.append("Self-evolution is enabled but may not be fully implemented")
+            warnings.append(
+                "Self-evolution is enabled "
+                "but may not be fully implemented"
+            )
 
         if cfg.pipeline.enable_browser:
-            warnings.append("Browser fetching is enabled but may not be fully implemented")
+            warnings.append(
+                "Browser fetching is enabled "
+                "but may not be fully implemented"
+            )
 
         return warnings

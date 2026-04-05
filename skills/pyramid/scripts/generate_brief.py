@@ -45,13 +45,16 @@ class PyramidGenerator:
         )
 
         # Generate brief using Claude
-        prompt = f"""Synthesize these {len(scored_articles)} articles into a pyramid-style daily brief:
+        n = len(scored_articles)
+        date_str = datetime.now().strftime('%Y-%m-%d')
+        prompt = f"""Synthesize these {n} articles \
+into a pyramid-style daily brief:
 
 {articles_text}
 
 Structure your response as:
 
-# 📊 Daily Brief - {datetime.now().strftime('%Y-%m-%d')}
+# Daily Brief - {date_str}
 
 ## 🔝 塔尖 (Core Conclusions)
 - 2-3 key insights that emerge from these articles
@@ -69,9 +72,11 @@ Structure your response as:
 - [ ] Tools or technologies to investigate
 - [ ] Topics to follow up on
 
-Make it concise, actionable, and focused on insights rather than just summarizing."""
+Make it concise, actionable, and focused \
+on insights rather than just summarizing."""
 
-        response = self.claude.create_message(
+        response = await asyncio.to_thread(
+            self.claude.create_message,
             messages=[{"role": "user", "content": prompt}],
             max_tokens=4000,
         )
