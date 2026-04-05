@@ -198,7 +198,18 @@ Insight_Curator_Orchestrator/
 │   ├── keywords.json                # 粗筛关键词 + 来源加权
 │   └── com.insight-curator.plist    # macOS launchd 调度模板
 │
-├── memory/                          # 持久化状态（运行时生成）
+├── deploy/                          # 部署文件
+│   └── openclaw/                    # OpenClaw 部署
+│       ├── insight-curator/         # Skill 源文件（文件夹名 = skill name）
+│       │   ├── SKILL.md             #   Skill 元数据 + Agent 指令
+│       │   └── scripts/run_pipeline.sh  # Wrapper 脚本
+│       ├── insight-curator.env.example  # 环境变量模板
+│       └── install.sh               # 一键安装到 ~/.openclaw/
+│
+├── docs/                            # 文档
+│   └── OPENCLAW_SETUP.md            # OpenClaw 集成配置指南
+│
+├── memory/                          # 持久化状态（运行时生成，.gitignore）
 │   ├── rss_cursor.json              # RSS 增量游标
 │   ├── scoring_criteria.md          # 动态打分标准（自我进化）
 │   ├── buffer/                      # 阶段间中间数据
@@ -354,6 +365,7 @@ ruff format src/ skills/ main.py tests/
 
 ## 相关文档
 
+- [OpenClaw 集成配置指南](./docs/OPENCLAW_SETUP.md) — 接入 OpenClaw 的完整步骤（Skill 安装、环境变量、Cron 定时任务）
 - [架构设计文档](./Insight_Curator_Orchestrator.md) — 全链路设计理念与 Skill 定义
 - [实施计划](./IMPLEMENTATION_PLAN.md) — 分阶段实施记录
 
