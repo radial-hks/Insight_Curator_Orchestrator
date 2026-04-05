@@ -41,8 +41,8 @@ class TriageEngine:
         if not keywords:
             return articles
 
-        # Compile regex pattern
-        pattern = re.compile("|".join(keywords), re.IGNORECASE)
+        # Compile regex pattern (escape metacharacters in keywords)
+        pattern = re.compile("|".join(re.escape(k) for k in keywords), re.IGNORECASE)
 
         filtered = []
         for article in articles:

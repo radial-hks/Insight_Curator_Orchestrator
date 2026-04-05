@@ -118,7 +118,19 @@ class PipelineOrchestrator:
 
                         if signals:
                             miner = PreferenceMiner()
-                            raw_preferences = miner.mine(signals)
+                            # Build source mapping from previous evaluation buffer
+                            scored_buffer = self.state.read_buffer("l2_scored")
+                            scored_sources = {
+                                item.get("title", "").lower().strip(): item.get(
+                                    "source", ""
+                                )
+                                for item in scored_buffer
+                                if item.get("title") and item.get("source")
+                            }
+                            raw_preferences = miner.mine(
+                                signals,
+                                scored_sources=scored_sources or None,
+                            )
                             preferences = miner.to_dict(raw_preferences)
                             log.info("Mined preferences from %d signals", len(signals))
 
@@ -236,6 +248,20 @@ class PipelineOrchestrator:
                     min_score,
                 )
                 run.stages_completed.append("evaluation")
+
+                # Persist scored articles for future evolution runs
+                self.state.write_buffer(
+                    "l2_scored",
+                    [
+                        {
+                            "title": sa.article.title,
+                            "source": sa.article.source,
+                            "domain": sa.article.domain,
+                            "score": sa.total_score,
+                        }
+                        for sa in scored_articles
+                    ],
+                )
 
             # Stage 5: Deep Read (browser-based full content extraction)
             with metrics.stage("deep_read") as m:

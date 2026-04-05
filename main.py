@@ -9,6 +9,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from src.config.manager import ConfigManager
 from src.state.manager import StateManager
 from src.utils.scheduler import IdempotencyGuard, PipelineLock
 
@@ -185,31 +186,19 @@ def main():
         print(f"Warning: Environment file {env_file} not found")
 
     # Verify required environment variables
-    required_vars = [
-        "INSIGHT_FRESHRSS_URL",
-        "INSIGHT_OBSIDIAN_ROOT",
-    ]
-    # FreshRSS credentials only needed for GReader API mode (no query params in URL)
-    freshrss_url = os.environ.get("INSIGHT_FRESHRSS_URL", "")
-    if "?" not in freshrss_url:
-        required_vars.extend(["INSIGHT_FRESHRSS_USER", "INSIGHT_FRESHRSS_TOKEN"])
-    provider = os.environ.get("INSIGHT_LLM_PROVIDER", "claude")
-    if provider == "openai":
-        required_vars.append("INSIGHT_OPENAI_API_KEY")
-    else:
-        required_vars.append("ANTHROPIC_API_KEY")
-
-    missing_vars = [var for var in required_vars if not os.environ.get(var)]
-    if missing_vars:
-        print(
-            "Error: Missing required environment variables: "
-            f"{', '.join(missing_vars)}"
-        )
-        print("Please set them in your .env file or environment")
+    project_path = _resolve_project_path(args)
+    try:
+        config_mgr = ConfigManager(project_path)
+        config_warnings = config_mgr.validate()
+        for w in config_warnings:
+            print(f"Warning: {w}")
+    except ValueError as e:
+        print(f"Error: {e}")
+        print("Please set the required variables in your .env file or environment")
         return 1
 
     # Determine project path
-    project_path = _resolve_project_path(args)
+    # (already resolved above for ConfigManager)
 
     # Run pipeline
     if args.run:

@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 class FreshRSSConfig(BaseModel):
     """FreshRSS connection configuration."""
     url: str = Field(description="FreshRSS API URL")
-    user: str = Field(description="FreshRSS username")
-    token: str = Field(description="FreshRSS API token")
+    user: str = Field(default="", description="FreshRSS username")
+    token: str = Field(default="", description="FreshRSS API token")
 
 
 class ObsidianConfig(BaseModel):
@@ -75,10 +75,18 @@ class ConfigManager:
     def _load(self) -> AppConfig:
         """Load config from environment variables, with optional YAML/JSON overrides."""
         # 1. Required env vars
+        freshrss_url = self._require_env("INSIGHT_FRESHRSS_URL")
+        # FreshRSS credentials only needed for GReader API mode (no query params)
+        if "?" not in freshrss_url:
+            freshrss_user = self._require_env("INSIGHT_FRESHRSS_USER")
+            freshrss_token = self._require_env("INSIGHT_FRESHRSS_TOKEN")
+        else:
+            freshrss_user = os.environ.get("INSIGHT_FRESHRSS_USER", "")
+            freshrss_token = os.environ.get("INSIGHT_FRESHRSS_TOKEN", "")
         freshrss = FreshRSSConfig(
-            url=self._require_env("INSIGHT_FRESHRSS_URL"),
-            user=self._require_env("INSIGHT_FRESHRSS_USER"),
-            token=self._require_env("INSIGHT_FRESHRSS_TOKEN"),
+            url=freshrss_url,
+            user=freshrss_user,
+            token=freshrss_token,
         )
 
         obsidian = ObsidianConfig(
@@ -154,7 +162,11 @@ class ConfigManager:
             return json.load(f)
 
     def validate(self) -> list[str]:
-        """Validate configuration and return list of warnings."""
+        """Validate configuration and return list of warnings.
+
+        Raises:
+            ValueError: For critical missing configuration (API keys)
+        """
         warnings = []
         cfg = self.config
 
@@ -163,24 +175,28 @@ class ConfigManager:
             warnings.append(f"Obsidian vault path does not exist: {obsidian_path}")
 
         if cfg.model.llm_provider == "claude" and not cfg.model.claude_api_key:
-            warnings.append("ANTHROPIC_API_KEY is not set")
+            raise ValueError(
+                "ANTHROPIC_API_KEY is required when llm_provider=claude"
+            )
 
         if (
             cfg.model.llm_provider == "openai"
             and not cfg.model.openai_api_key
         ):
-            warnings.append("INSIGHT_OPENAI_API_KEY is not set")
+            raise ValueError(
+                "INSIGHT_OPENAI_API_KEY is required when llm_provider=openai"
+            )
 
         if cfg.pipeline.enable_evolution:
             warnings.append(
-                "Self-evolution is enabled "
-                "but may not be fully implemented"
+                "Self-evolution is enabled — "
+                "scoring criteria may change between runs"
             )
 
         if cfg.pipeline.enable_browser:
             warnings.append(
-                "Browser fetching is enabled "
-                "but may not be fully implemented"
+                "Browser fetching is enabled — "
+                "requires playwright to be installed"
             )
 
         return warnings

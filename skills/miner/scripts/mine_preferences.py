@@ -8,6 +8,7 @@ high-resonance keywords, and topics to avoid.
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from typing import Optional
 
 
 @dataclass
@@ -23,12 +24,18 @@ class PreferenceInsights:
 class PreferenceMiner:
     """Mines user preferences from feedback signals."""
 
-    def mine(self, feedback_signals: list) -> PreferenceInsights:
+    def mine(
+        self,
+        feedback_signals: list,
+        scored_sources: Optional[dict[str, str]] = None,
+    ) -> PreferenceInsights:
         """
         Analyze feedback signals to extract preference patterns.
 
         Args:
             feedback_signals: List of FeedbackSignal from scanner
+            scored_sources: Optional mapping of article title (lowercase) to
+                source domain, from the most recent evaluation buffer
 
         Returns:
             Aggregated preference insights
@@ -63,6 +70,17 @@ class PreferenceMiner:
         # Tags represent explicit user interest
         emerging_topics = list(set(all_tags))
 
+        # Look up preferred sources from scored articles buffer
+        if scored_sources:
+            source_counts: Counter = Counter()
+            for title in all_checked:
+                src = scored_sources.get(title.lower().strip())
+                if src:
+                    source_counts[src] += 1
+            preferred_sources = [s for s, _ in source_counts.most_common(5)]
+        else:
+            preferred_sources = []
+
         # Keywords from highlights are highest signal
         highlight_keywords = self._extract_keywords(all_highlights)
         # Merge highlight keywords into high_resonance (deduplicated, prioritized)
@@ -70,7 +88,7 @@ class PreferenceMiner:
 
         return PreferenceInsights(
             high_resonance_keywords=combined_resonance[:20],
-            preferred_sources=[],  # Would need source data from scored articles
+            preferred_sources=preferred_sources,
             emerging_topics=emerging_topics[:10],
             avoid_keywords=list(avoid_set)[:10],
             engagement_rate=round(engagement_rate, 2),

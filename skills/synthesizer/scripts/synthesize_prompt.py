@@ -7,17 +7,17 @@ Synthesizes preference insights into actionable criteria updates.
 import asyncio
 from typing import Dict, Optional
 
-from src.models import ClaudeClient
+from src.models import BaseLLMClient, ClaudeClient
 
 
 class PromptSynthesizer:
     """Synthesizes dynamic scoring prompts from preferences."""
 
-    def __init__(self, claude_client: Optional[ClaudeClient] = None):
+    def __init__(self, claude_client: Optional[BaseLLMClient] = None):
         """Initialize synthesizer.
 
         Args:
-            claude_client: Optional shared Claude client instance
+            claude_client: Optional shared LLM client instance
         """
         self.claude = claude_client or ClaudeClient()
 
@@ -40,13 +40,17 @@ Current Criteria:
 User Preferences Detected:
 - High resonance keywords: {preferences.get('high_resonance_keywords', [])}
 - Preferred sources: {preferences.get('preferred_sources', [])}
+- Emerging topics: {preferences.get('emerging_topics', [])}
 - Topics to avoid: {preferences.get('avoid_keywords', [])}
+- Engagement rate: {preferences.get('engagement_rate', 0.0)}
 
 Generate an updated scoring criteria prompt that:
 1. Incorporates these preferences naturally
 2. Maintains the existing structure
 3. Balances exploration vs exploitation
 4. Remains concise and actionable
+5. Treats emerging topics as growth areas worth exploring
+6. Uses engagement rate to calibrate change magnitude (low rate = bigger shifts needed)
 
 Return only the updated criteria text, nothing else."""
 
