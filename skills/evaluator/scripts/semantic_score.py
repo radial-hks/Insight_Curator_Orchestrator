@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 
 from skills.collector import Article
 from src.models import ClaudeClient
@@ -21,8 +21,12 @@ logger = logging.getLogger("insight_curator")
 class ArticleScore(BaseModel):
     """Structured output schema for article scoring."""
 
-    resonance_score: int  # 0-100
-    novelty_score: int  # 0-100
+    resonance_score: int = Field(
+        validation_alias=AliasChoices("resonance_score", "resonance"),
+    )  # 0-100
+    novelty_score: int = Field(
+        validation_alias=AliasChoices("novelty_score", "novelty"),
+    )  # 0-100
     justification: str
 
 

@@ -28,6 +28,7 @@ logs/*.log
 
 # Lock files
 memory/.pipeline.lock
+memory/
 
 # Pytest
 .pytest_cache/

@@ -187,11 +187,17 @@ def main():
     # Verify required environment variables
     required_vars = [
         "INSIGHT_FRESHRSS_URL",
-        "INSIGHT_FRESHRSS_USER",
-        "INSIGHT_FRESHRSS_TOKEN",
         "INSIGHT_OBSIDIAN_ROOT",
-        "ANTHROPIC_API_KEY",
     ]
+    # FreshRSS credentials only needed for GReader API mode (no query params in URL)
+    freshrss_url = os.environ.get("INSIGHT_FRESHRSS_URL", "")
+    if "?" not in freshrss_url:
+        required_vars.extend(["INSIGHT_FRESHRSS_USER", "INSIGHT_FRESHRSS_TOKEN"])
+    provider = os.environ.get("INSIGHT_LLM_PROVIDER", "claude")
+    if provider == "openai":
+        required_vars.append("INSIGHT_OPENAI_API_KEY")
+    else:
+        required_vars.append("ANTHROPIC_API_KEY")
 
     missing_vars = [var for var in required_vars if not os.environ.get(var)]
     if missing_vars:

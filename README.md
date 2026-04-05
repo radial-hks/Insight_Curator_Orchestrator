@@ -40,19 +40,31 @@ cp .env.example .env
 编辑 `.env`，填入必需配置：
 
 ```env
-# 必需
+# ------ RSS 数据源 ------
+# 方式 A：FreshRSS Google Reader API（需要 USER + TOKEN）
 INSIGHT_FRESHRSS_URL=https://your-freshrss.com/api/greader.php
 INSIGHT_FRESHRSS_USER=your_username
 INSIGHT_FRESHRSS_TOKEN=your_api_token
-INSIGHT_OBSIDIAN_ROOT=~/Documents/ObsidianVault
-ANTHROPIC_API_KEY=sk-ant-your-key-here
 
-# 可选 - 流水线参数
+# 方式 B：直连 RSS URL（URL 含 ? 查询参数时自动启用，无需 USER/TOKEN）
+# INSIGHT_FRESHRSS_URL=http://rss.example.com/i/?a=rss&rid=xxx&user=xxx&token=xxx&hours=168
+
+# ------ LLM 配置 ------
+INSIGHT_LLM_PROVIDER=claude                    # claude 或 openai（默认: claude）
+ANTHROPIC_API_KEY=sk-ant-your-key-here         # Claude 模式必填
+# INSIGHT_OPENAI_API_KEY=sk-your-key-here      # OpenAI 模式必填
+# INSIGHT_OPENAI_BASE_URL=https://api.openai.com/v1  # 自定义端点（兼容百度千帆等）
+# INSIGHT_OPENAI_MODEL=your-model-name         # OpenAI 模式模型名
+# INSIGHT_CLAUDE_MODEL=claude-sonnet-4-20250514
+
+# ------ 输出 ------
+INSIGHT_OBSIDIAN_ROOT=~/Documents/ObsidianVault
+
+# ------ 可选 - 流水线参数 ------
 INSIGHT_BATCH_SIZE=50              # 每次拉取文章数 (默认: 50)
 INSIGHT_TOP_K=10                   # 选取 Top K 篇 (默认: 10)
 INSIGHT_MIN_SCORE=60               # 最低分数阈值 (默认: 60)
 INSIGHT_MAX_CONCURRENT=3           # 最大并发 API 调用 (默认: 3)
-INSIGHT_CLAUDE_MODEL=claude-sonnet-4-20250514  # Claude 模型 (默认: claude-sonnet-4-20250514)
 INSIGHT_ENABLE_EVOLUTION=false     # 开启自我进化 (默认: false)
 INSIGHT_ENABLE_BROWSER=false       # 开启浏览器全文抓取 (默认: false)
 INSIGHT_LOG_LEVEL=INFO             # 日志级别 (默认: INFO)
@@ -142,7 +154,9 @@ Insight_Curator_Orchestrator/
 │   ├── orchestrator.py              # 主控编排器（6 阶段调度）
 │   ├── models/                      # LLM 客户端
 │   │   ├── base.py                  # BaseLLMClient 抽象接口
-│   │   └── claude_client.py         # Claude API 封装（指数退避重试）
+│   │   ├── claude_client.py         # Claude API 封装（指数退避重试）
+│   │   ├── openai_client.py         # OpenAI 兼容 API 封装（适配 Anthropic 响应格式）
+│   │   └── factory.py               # Provider 工厂（根据 INSIGHT_LLM_PROVIDER 选择）
 │   ├── config/
 │   │   └── manager.py               # Pydantic 配置管理
 │   ├── state/
@@ -192,37 +206,46 @@ Insight_Curator_Orchestrator/
 │       ├── pipeline_runs/           # 流水线运行记录
 │       └── history_prompts/         # 打分标准版本历史
 │
-└── tests/                           # 测试套件 (45 tests)
+└── tests/                           # 测试套件 (68 tests)
     ├── test_state_manager.py        # 状态管理 (16 tests)
     ├── test_collector.py            # RSS 解析 (6 tests)
     ├── test_evaluator.py            # 打分逻辑 (8 tests)
     ├── test_obsidian_io.py          # 文件读写 (7 tests)
     ├── test_pipeline.py             # 集成测试 (4 tests)
+    ├── test_openai_client.py        # OpenAI 兼容客户端 (23 tests)
     └── test_scheduler.py            # 调度锁 (4 tests)
 ```
 
 ## 输出示例
 
-生成的 Obsidian 日报 (`Agent_Inbox/Daily_Brief_2026-04-03.md`)：
+生成的 Obsidian 日报 (`Agent_Inbox/Daily_Brief_2026-04-05.md`)：
 
 ```markdown
-# 📊 Daily Brief - 2026-04-03
+# Daily Brief - 2026-04-05
 
-## 🔝 塔尖 (Core Conclusions)
-- Agent 编排框架正在从对话式向状态图演进
-- 本地 LLM 粗筛 + 云端深度分析成为成本优化范式
+## 🔝 塔尖
+- Agent 的核心竞争力在于 Harness 而非模型本身：上下文管理、工具编排和评估循环决定了编码效率
+- 架构模式趋向标准化（规划-生成-评估分离），但工具层仍在碎片化
 
-## 🎯 塔腰 (Thematic Clusters)
-### Agent 编排
-- [LangGraph vs AutoGen 对比](url) - 95分
-- [多 Agent 协作模式](url) - 88分
+---
+## 🎯 塔腰
 
-### 模型推理
-- [Claude 4 深度评测](url) - 92分
+### Agent 架构与编排模式
+Agent 框架从单体走向分层协作的结构性演进。
 
-## 📝 塔基 (Action Items)
-- [ ] 尝试 LangGraph 实现 pipeline
-- [ ] 测试 Ollama Qwen2.5 在 M4 上的性能
+- [三智能体协作架构 (Three-Agent Harness)](url)
+  - **Score:** 80/100 (Res 78 / Nov 72)
+  - **Insight:** 将规划、生成、评估分离为独立 Agent，通过显式反馈循环解决长时间自主编码中的一致性问题。
+
+- [编程智能体的核心组件](url)
+  - **Score:** 67/100 (Res 77 / Nov 52)
+  - **Insight:** Coding Agent 需要六个关键 Harness 组件——Repo Context、Prompt Caching、Tool Calling、Context Trimming、Session Memory 和 Sub-agent Delegation。
+
+---
+## 📝 塔基
+- [ ] 评估 Anthropic 三 Agent 模式在自主编码工作流中的应用
+- [ ] 对照六组件框架审计当前 Coding Harness 的完整性
+- [ ] 跟进 Simon Willison 的 research-llm-apis 仓库关于多 Provider 工具执行的设计模式
 ```
 
 ## 定时调度 (macOS)
@@ -276,7 +299,7 @@ ruff format src/ skills/ main.py tests/
 | 决策 | 选择 | 理由 |
 |------|------|------|
 | 包管理 | editable install (`pip install -e .`) | 统一导入路径，无 `sys.path` hack |
-| LLM 客户端 | 共享 `ClaudeClient` + 依赖注入 | 避免重复初始化，便于测试 mock |
+| LLM 客户端 | 共享 `BaseLLMClient` + 工厂模式 | `create_llm_client()` 按 `INSIGHT_LLM_PROVIDER` 选择 Provider，OpenAI 适配器包装为 Anthropic 响应格式 |
 | API 可靠性 | 指数退避重试（3 次 / 基础 1s） | RateLimit + 5xx 自动重试，4xx 快速失败 |
 | 配置 | Pydantic + 环境变量优先 | 类型安全，部署灵活 |
 | 持久化 | 原子写入 (`tempfile` → `os.rename`) | 防止写入中断导致数据损坏 |
@@ -310,8 +333,10 @@ ruff format src/ skills/ main.py tests/
 | 问题 | 排查方向 |
 |------|----------|
 | `Missing required environment variables` | 检查 `.env` 是否存在且包含所有必需变量 |
-| `FreshRSS 连接失败` | 确认 URL / 用户名 / API Token 正确 |
+| `FreshRSS 连接失败` | Google Reader 模式：确认 URL / 用户名 / Token；直连模式：确认 URL 含完整查询参数 |
 | `Claude API 报错` | 检查 `ANTHROPIC_API_KEY` 是否有效，API 会自动重试 RateLimit |
+| `OpenAI API 报错` | 检查 `INSIGHT_OPENAI_API_KEY` / `INSIGHT_OPENAI_BASE_URL` / `INSIGHT_OPENAI_MODEL` |
+| `Unknown LLM provider` | `INSIGHT_LLM_PROVIDER` 仅支持 `claude` 或 `openai` |
 | `Obsidian 写入失败` | 检查 `INSIGHT_OBSIDIAN_ROOT` 路径是否正确 |
 | `Pipeline is already running` | 上次运行未正常退出，删除 `memory/.pipeline.lock` |
 | `Today's brief already exists` | 使用 `--force` 强制重新运行 |
@@ -321,6 +346,7 @@ ruff format src/ skills/ main.py tests/
 
 - **Python 3.10+** / asyncio
 - **Anthropic SDK** — Claude API 语义评估（指数退避重试）
+- **OpenAI SDK** — OpenAI 兼容 API（支持百度千帆等自定义端点）
 - **Playwright** — 无头浏览器全文抓取（可选）
 - **Pydantic v2** — 配置与数据验证
 - **pytest + pytest-asyncio** — 异步测试框架

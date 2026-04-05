@@ -34,9 +34,19 @@ class PipelineConfig(BaseModel):
 
 class ModelConfig(BaseModel):
     """LLM model configuration."""
+    llm_provider: str = Field(
+        default="claude", description="LLM provider: claude or openai"
+    )
     claude_model: str = Field(default="claude-sonnet-4-20250514")
     claude_api_key: Optional[str] = Field(default=None)
-    local_model: Optional[str] = Field(default=None, description="Local LLM model name")
+    local_model: Optional[str] = Field(
+        default=None, description="Local LLM model name"
+    )
+    openai_api_key: Optional[str] = Field(default=None)
+    openai_base_url: Optional[str] = Field(
+        default=None, description="OpenAI-compatible API base URL"
+    )
+    openai_model: Optional[str] = Field(default=None)
 
 
 class AppConfig(BaseModel):
@@ -91,12 +101,16 @@ class ConfigManager:
 
         # 3. Model config
         model = ModelConfig(
+            llm_provider=os.environ.get("INSIGHT_LLM_PROVIDER", "claude"),
             claude_model=os.environ.get(
                 "INSIGHT_CLAUDE_MODEL",
                 ModelConfig.model_fields["claude_model"].default,
             ),
             claude_api_key=os.environ.get("ANTHROPIC_API_KEY"),
             local_model=os.environ.get("INSIGHT_LOCAL_MODEL"),
+            openai_api_key=os.environ.get("INSIGHT_OPENAI_API_KEY"),
+            openai_base_url=os.environ.get("INSIGHT_OPENAI_BASE_URL"),
+            openai_model=os.environ.get("INSIGHT_OPENAI_MODEL"),
         )
 
         # 4. Optional YAML override (env vars take precedence)
@@ -148,8 +162,14 @@ class ConfigManager:
         if not obsidian_path.exists():
             warnings.append(f"Obsidian vault path does not exist: {obsidian_path}")
 
-        if not cfg.model.claude_api_key:
+        if cfg.model.llm_provider == "claude" and not cfg.model.claude_api_key:
             warnings.append("ANTHROPIC_API_KEY is not set")
+
+        if (
+            cfg.model.llm_provider == "openai"
+            and not cfg.model.openai_api_key
+        ):
+            warnings.append("INSIGHT_OPENAI_API_KEY is not set")
 
         if cfg.pipeline.enable_evolution:
             warnings.append(

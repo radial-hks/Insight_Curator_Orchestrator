@@ -47,6 +47,7 @@ class TestPipelineOrchestrator:
             patch("src.orchestrator.Evaluator"),
             patch("src.orchestrator.PyramidGenerator"),
             patch("src.orchestrator.ObsidianIO"),
+            patch("src.orchestrator.create_llm_client"),
         ):
             from src.orchestrator import PipelineOrchestrator
 

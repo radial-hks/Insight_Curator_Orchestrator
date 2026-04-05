@@ -61,11 +61,16 @@ class Collector:
         if not self.freshrss_url:
             raise ValueError("INSIGHT_FRESHRSS_URL environment variable not set")
 
-        self.freshrss_user = os.environ.get("INSIGHT_FRESHRSS_USER")
-        self.freshrss_token = os.environ.get("INSIGHT_FRESHRSS_TOKEN")
+        # Detect mode: direct RSS URL (contains query params) vs GReader API
+        self.direct_mode = "?" in self.freshrss_url
 
-        if not all([self.freshrss_user, self.freshrss_token]):
-            raise ValueError("FreshRSS credentials not configured in environment")
+        if not self.direct_mode:
+            self.freshrss_user = os.environ.get("INSIGHT_FRESHRSS_USER")
+            self.freshrss_token = os.environ.get("INSIGHT_FRESHRSS_TOKEN")
+            if not all([self.freshrss_user, self.freshrss_token]):
+                raise ValueError(
+                    "FreshRSS credentials not configured in environment"
+                )
 
         self.source_labels = self.config.get("supported_domains", {})
 
@@ -85,18 +90,16 @@ class Collector:
         # Get current cursor
         cursor = self.state.get_rss_cursor()
 
-        # Build request URL with cursor
-        url = f"{self.freshrss_url}/reader/api/0/stream/contents"
-
-        params = {"output": "json", "n": batch_size}
-
-        # Add cursor for incremental fetch
-        if cursor != "0":
-            params["ot"] = cursor
-
         # Fetch feed
         try:
-            xml_text = self._fetch_feed(url, params)
+            if self.direct_mode:
+                xml_text = self._fetch_direct(self.freshrss_url)
+            else:
+                url = f"{self.freshrss_url}/reader/api/0/stream/contents"
+                params = {"output": "json", "n": batch_size}
+                if cursor != "0":
+                    params["ot"] = cursor
+                xml_text = self._fetch_feed(url, params)
             articles = self._parse_feed(xml_text)
 
             # Update cursor if we got articles
@@ -120,6 +123,14 @@ class Collector:
         except Exception as e:
             logger.error("Unexpected error in RSS collection: %s", e)
             raise
+
+    def _fetch_direct(self, url: str) -> str:
+        """Fetch RSS feed from a direct URL (auth params already in query string)."""
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "InsightCurator/1.0"}
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read().decode("utf-8", errors="replace")
 
     def _fetch_feed(self, url: str, params: dict) -> str:
         """

@@ -6,26 +6,42 @@
       "ai", "agent", "agents", "model", "models", "llm", "multimodal",
       "robot", "robots", "robotics", "openclaw", "cursor", "kimi", "aurora",
       "dsql", "database", "cloud", "coding", "developer",
+      "transformer", "rag", "fine-tuning", "inference", "gpu", "tpu",
+      "kubernetes", "docker", "api", "open-source", "copilot",
+      "chatgpt", "gemini", "claude", "diffusion", "embedding", "vector",
+      "edge computing", "iot", "5g", "blockchain", "wasm",
       "开发", "工具", "模型", "大模型", "多模态", "机器人", "智能",
       "物理", "终端", "芯片", "算力", "基础设施", "视觉", "合成数据",
-      "仿真", "亚马逊", "aws", "手机", "编程", "数据库"
+      "仿真", "亚马逊", "aws", "手机", "编程", "数据库",
+      "推理", "微调", "向量", "嵌入", "容器", "开源", "生成式",
+      "深度学习", "神经网络", "自动驾驶", "量子计算", "边缘计算"
     ],
     "low_signal": [
       "相册", "春秋", "日夜", "摄影", "生活", "旅游", "品牌", "鸭科夫"
     ],
     "research": [
-      "cvpr", "研究", "团队", "先验", "视觉", "多模态", "校准", "数据"
+      "cvpr", "neurips", "icml", "iclr", "aaai", "acl", "emnlp", "arxiv",
+      "benchmark", "sota",
+      "研究", "团队", "先验", "视觉", "多模态", "校准", "数据",
+      "论文", "预训练", "对齐", "强化学习", "基准测试"
     ],
     "tooling": [
       "openclaw", "agent", "agents", "开发", "工具", "数据库",
-      "dsql", "playground", "coding", "cursor", "kimi", "workflow", "协作"
+      "dsql", "playground", "coding", "cursor", "kimi", "workflow", "协作",
+      "vscode", "neovim", "terraform", "ci/cd", "github", "gitlab",
+      "npm", "pip", "homebrew", "cli", "sdk", "plugin", "extension",
+      "自动化", "部署", "运维"
     ],
     "product": [
       "发布", "推出", "升级", "上线", "launch", "announced", "expands",
-      "支持", "整合", "connector"
+      "支持", "整合", "connector",
+      "openai", "google", "meta", "microsoft", "apple", "nvidia",
+      "融资", "收购", "开放", "api", "定价", "免费", "开源"
     ],
     "risk": [
-      "danger", "dangerous", "风险", "安全", "cost", "expensive", "校准", "置信度"
+      "danger", "dangerous", "风险", "安全", "cost", "expensive", "校准", "置信度",
+      "hallucination", "幻觉", "偏见", "bias", "alignment", "对齐",
+      "隐私", "privacy", "漏洞", "jailbreak", "审查", "合规"
     ]
   },
 

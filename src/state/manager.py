@@ -134,32 +134,66 @@ class StateManager:
         """Return default scoring criteria for Phase 1."""
         return """# Scoring Criteria for Article Evaluation
 
-You are scoring articles for a software engineer interested in:
+You are a strict evaluator scoring articles for a software engineer. \
+Use the FULL 0-100 range. Most articles should score between 40-80. \
+Reserve 85+ for truly exceptional content. A batch of 10 articles \
+should have a standard deviation of at least 10 points.
 
-## High-Interest Topics
-- AI/ML architectures and patterns
-- Distributed systems design
-- Developer tooling innovations
-- Agent systems and orchestration
-- Local LLM optimization
+## High-Interest Topics (Core)
+- Agent systems, orchestration, and multi-agent architectures
+- LLM inference optimization and deployment
+- Developer tooling innovations (IDE, CLI, CI/CD)
 
-## Scoring Guidelines
+## Medium-Interest Topics (Adjacent)
+- General ML/DL architectures and training techniques
+- Distributed systems and cloud infrastructure
+- Open-source ecosystem updates
 
-Score each article on two dimensions (0-100):
+## Low-Interest Topics (Peripheral)
+- Consumer product announcements without technical depth
+- Business/funding news unless it signals a technical shift
+- Broad industry commentary without concrete insights
 
-### Resonance Score
+## Scoring Guidelines — Resonance Score
+
 How well does this article align with the user's interests?
-- 90-100: Directly addresses core interests with actionable insights
-- 70-89: Relevant topic with some valuable information
-- 50-69: Tangentially related or superficial coverage
-- 0-49: Not relevant to user's interests
 
-### Novelty Score
-How much new information does this provide?
-- 90-100: Breakthrough insights or novel approaches
-- 70-89: New perspective on known concepts
-- 50-69: Rehash of known ideas with minor updates
-- 0-49: Purely repetitive or common knowledge
+- 90-100: Directly solves a current problem or introduces a paradigm \
+shift in a core topic. Extremely rare — at most 1 per batch.
+- 75-89: Highly relevant to core topics with actionable insights \
+or novel architecture details.
+- 60-74: Related to medium-interest topics, or covers core topics \
+at a surface level without actionable depth.
+- 40-59: Tangentially related. Adjacent domain, limited crossover.
+- 0-39: Not relevant. Consumer news, marketing content, or unrelated domains.
+
+## Scoring Guidelines — Novelty Score
+
+How much genuinely new information does this provide?
+
+- 90-100: First report of a breakthrough, new framework release, or \
+paradigm-defining paper. Must be something not seen before. Extremely rare.
+- 75-89: Introduces a meaningfully new approach, architecture, \
+or technique with evidence. Original research or first-hand case study.
+- 60-74: New angle on a known concept, useful benchmark results, \
+or practical implementation details of existing ideas.
+- 40-59: Incremental update, summary of recent developments, \
+or repackaging of known information with limited new insight.
+- 20-39: Rehash of well-known ideas. Tutorial-level content.
+- 0-19: Pure duplicate or trivially obvious content.
+
+## Calibration Examples
+
+- An article announcing a new Agent OS with detailed architecture \
+→ Resonance 85, Novelty 80
+- A blog post summarizing "what are AI agents" \
+→ Resonance 45, Novelty 25
+- A case study on scaling 100 agents in parallel with metrics \
+→ Resonance 88, Novelty 75
+- A funding announcement for an AI startup \
+→ Resonance 35, Novelty 30
+- A new paper on memory architectures with benchmark comparisons \
+→ Resonance 80, Novelty 82
 
 ## Output Format
 

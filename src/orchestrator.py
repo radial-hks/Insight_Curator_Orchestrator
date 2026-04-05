@@ -20,6 +20,7 @@ from skills.scanner.scripts.scan_feedback import ObsidianScanner
 from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
 from skills.triage.scripts.local_triage import TriageEngine
 
+from .models import create_llm_client
 from .state.manager import StateManager
 from .state.schemas import PipelineRun
 from .utils.logger import get_stage_logger, setup_logger
@@ -52,12 +53,14 @@ class PipelineOrchestrator:
         # Initialize components
         self.logger = setup_logger(log_dir=self.project_path / "logs")
         self.state = StateManager(self.project_path / "memory")
+        self.llm_client = create_llm_client()
         self.collector = Collector(self.state)
         self.evaluator = Evaluator(
             self.state,
+            claude_client=self.llm_client,
             source_config=self._keywords_config.get("sources", {}),
         )
-        self.pyramid = PyramidGenerator()
+        self.pyramid = PyramidGenerator(claude_client=self.llm_client)
         self.obsidian = ObsidianIO()
 
     def _load_keywords_config(self) -> dict:
@@ -129,7 +132,9 @@ class PipelineOrchestrator:
                             )
 
                             if has_meaningful_data:
-                                synthesizer = PromptSynthesizer()
+                                synthesizer = PromptSynthesizer(
+                                    claude_client=self.llm_client
+                                )
                                 current_criteria = self.state.load_scoring_criteria()
                                 new_criteria = await synthesizer.synthesize(
                                     preferences, current_criteria

@@ -52,28 +52,40 @@ into a pyramid-style daily brief:
 
 {articles_text}
 
-Structure your response as:
+Structure your response EXACTLY as follows:
 
 # Daily Brief - {date_str}
 
-## 🔝 塔尖 (Core Conclusions)
-- 2-3 key insights that emerge from these articles
+## 🔝 塔尖
+- 2-3 key cross-article insights (not per-article summaries)
 - What are the most important takeaways?
 
-## 🎯 塔腰 (Thematic Clusters)
-- Group articles by theme/topic
+## 🎯 塔腰
+- Group articles by theme/topic into clusters
+- For each cluster, give a short descriptive title and focus line
 - For each article, include:
-  - Title with link
-  - Score (Resonance/Novelty)
-  - Key points or insights
+  - Title with markdown link: [Title](URL)
+  - **Score:** total/100 (Res XX / Nov XX)
+  - **Insight:** 1-2 sentence key point
 
-## 📝 塔基 (Action Items)
+## 📝 塔基
 - [ ] Concrete next steps to explore
 - [ ] Tools or technologies to investigate
 - [ ] Topics to follow up on
 
-Make it concise, actionable, and focused \
-on insights rather than just summarizing."""
+IMPORTANT formatting rules:
+- ALL output MUST be in Chinese. Translate English source content \
+into fluent Chinese. Keep technical terms and proper nouns in their \
+original English form inline, e.g. "Agent Harness", "MCP", "RAG", \
+"fine-tuning". Article titles: if the original is English, provide \
+a Chinese translation followed by the original in parentheses, \
+e.g. [三智能体协作架构 (Three-Agent Harness)](URL).
+- In 塔基, each action item MUST start with exactly `- [ ] ` \
+(dash, space, bracket, space, bracket, space). \
+Do NOT bold, italicize, or modify the checkbox syntax in any way.
+- Use `---` horizontal rules to separate the three sections.
+- Keep it concise, actionable, and focused on insights \
+rather than just summarizing."""
 
         response = await asyncio.to_thread(
             self.claude.create_message,
