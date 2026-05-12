@@ -2,8 +2,8 @@
 
 import pytest
 
-from skills.collector.scripts.fetch_rss import Article
-from skills.scanner.scripts.scan_feedback import FeedbackSignal
+from src.collector.fetch_rss import Article
+from src.scanner.scan_feedback import FeedbackSignal
 
 
 def make_article(

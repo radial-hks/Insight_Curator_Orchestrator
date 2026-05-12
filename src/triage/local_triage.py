@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from typing import List
 
-from skills.collector import Article
+from src.collector.fetch_rss import Article
 
 
 class TriageEngine:
@@ -17,7 +17,11 @@ class TriageEngine:
 
     def __init__(self):
         """Initialize triage engine."""
-        config_path = Path(__file__).parent.parent / "config" / "triage_prompt.txt"
+        # Load triage prompt from skills/ directory (project root relative)
+        project_root = Path(__file__).resolve().parents[2]
+        config_path = (
+            project_root / "skills" / "triage" / "config" / "triage_prompt.txt"
+        )
         with open(config_path) as f:
             self.triage_criteria = f.read()
 
@@ -76,7 +80,7 @@ class TriageEngine:
 
 def main():
     """Run triage standalone."""
-    from skills.collector import Collector
+    from src.collector.fetch_rss import Collector
     from src.state.manager import StateManager
 
     project_root = Path(__file__).resolve().parents[3]

@@ -152,6 +152,30 @@ Insight_Curator_Orchestrator/
 │
 ├── src/                             # 核心引擎
 │   ├── orchestrator.py              # 主控编排器（6 阶段调度）
+│   ├── collector/                   # RSS 收集器（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── fetch_rss.py
+│   ├── evaluator/                   # 语义打分（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── semantic_score.py
+│   ├── triage/                      # 关键词粗筛（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── local_triage.py
+│   ├── pyramid/                     # 金字塔简报（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── generate_brief.py
+│   ├── browser/                     # Playwright 抓取（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── fetch_content.py
+│   ├── scanner/                     # 反馈扫描（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── scan_feedback.py
+│   ├── miner/                       # 偏好挖掘（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── mine_preferences.py
+│   ├── synthesizer/                 # Prompt 重写（从 skills/ 迁入）
+│   │   ├── __init__.py
+│   │   └── synthesize_prompt.py
 │   ├── models/                      # LLM 客户端
 │   │   ├── base.py                  # BaseLLMClient 抽象接口
 │   │   ├── claude_client.py         # Claude API 封装（指数退避重试）
@@ -169,30 +193,31 @@ Insight_Curator_Orchestrator/
 │       ├── obsidian_io.py           # Obsidian 文件读写
 │       └── scheduler.py             # 文件锁 + 幂等性守卫
 │
-├── skills/                          # 功能模块（可独立调用）
-│   ├── collector/                   # RSS 收集器
-│   │   ├── scripts/fetch_rss.py
-│   │   └── config/rss_sources.json
-│   ├── evaluator/                   # Claude 语义打分
-│   │   ├── scripts/semantic_score.py
+├── skills/                          # Skill 定义（非 Python 包）
+│   ├── collector/
+│   │   ├── SKILL.md                 # Skill 元数据 + Agent 指令
+│   │   └── config/rss_sources.json  # RSS 配置
+│   ├── evaluator/
+│   │   ├── SKILL.md
 │   │   └── config/scoring_criteria.md
-│   ├── triage/                      # 关键词粗筛
-│   │   ├── scripts/local_triage.py
+│   ├── triage/
+│   │   ├── SKILL.md
 │   │   └── config/triage_prompt.txt
-│   ├── pyramid/                     # 金字塔简报生成
-│   │   ├── scripts/generate_brief.py
+│   ├── pyramid/
+│   │   ├── SKILL.md
 │   │   └── templates/pyramid_brief.md
-│   ├── browser/                     # Playwright 全文抓取
-│   │   └── scripts/fetch_content.py
-│   ├── scanner/                     # Obsidian 反馈扫描
-│   │   └── scripts/scan_feedback.py
-│   ├── miner/                       # 偏好挖掘
-│   │   └── scripts/mine_preferences.py
-│   ├── synthesizer/                 # Prompt 重写
-│   │   └── scripts/synthesize_prompt.py
-│   └── orchestrator/                # 编排配置
+│   ├── browser/
+│   │   └── SKILL.md
+│   ├── scanner/
+│   │   └── SKILL.md
+│   ├── miner/
+│   │   └── SKILL.md
+│   ├── synthesizer/
+│   │   └── SKILL.md
+│   └── orchestrator/
+│       ├── SKILL.md
 │       ├── config/pipeline.yaml
-│       └── scripts/run_today.sh
+│       └── run_today.sh
 │
 ├── config/                          # 全局配置
 │   ├── keywords.json                # 粗筛关键词 + 来源加权
@@ -299,10 +324,10 @@ pytest tests/test_evaluator.py
 
 ```bash
 # Lint
-ruff check src/ skills/ main.py tests/
+ruff check src/ main.py tests/
 
 # 格式化
-ruff format src/ skills/ main.py tests/
+ruff format src/ main.py tests/
 ```
 
 ### 架构决策

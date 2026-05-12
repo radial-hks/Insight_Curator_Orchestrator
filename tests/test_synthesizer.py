@@ -28,7 +28,7 @@ class TestPromptSynthesizer:
         }
 
     async def test_synthesize_returns_llm_output(self, mock_llm, full_preferences):
-        from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+        from src.synthesizer.synthesize_prompt import PromptSynthesizer
 
         synth = PromptSynthesizer(claude_client=mock_llm)
         result = await synth.synthesize(full_preferences, "Current criteria text")
@@ -37,7 +37,7 @@ class TestPromptSynthesizer:
     async def test_prompt_contains_all_preference_fields(
         self, mock_llm, full_preferences
     ):
-        from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+        from src.synthesizer.synthesize_prompt import PromptSynthesizer
 
         synth = PromptSynthesizer(claude_client=mock_llm)
         await synth.synthesize(full_preferences, "Current criteria")
@@ -53,7 +53,7 @@ class TestPromptSynthesizer:
         assert "0.75" in prompt_text
 
     async def test_prompt_contains_current_criteria(self, mock_llm, full_preferences):
-        from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+        from src.synthesizer.synthesize_prompt import PromptSynthesizer
 
         synth = PromptSynthesizer(claude_client=mock_llm)
         await synth.synthesize(full_preferences, "My custom scoring rules here")
@@ -65,7 +65,7 @@ class TestPromptSynthesizer:
     async def test_prompt_contains_emerging_topics_guidance(
         self, mock_llm, full_preferences
     ):
-        from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+        from src.synthesizer.synthesize_prompt import PromptSynthesizer
 
         synth = PromptSynthesizer(claude_client=mock_llm)
         await synth.synthesize(full_preferences, "criteria")
@@ -79,7 +79,7 @@ class TestPromptSynthesizer:
         with patch(
             "skills.synthesizer.scripts.synthesize_prompt.ClaudeClient"
         ) as MockClaude:
-            from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
+            from src.synthesizer.synthesize_prompt import PromptSynthesizer
 
             synth = PromptSynthesizer()
             assert synth.claude == MockClaude.return_value

@@ -2,7 +2,7 @@
 
 import pytest
 
-from skills.triage.scripts.local_triage import TriageEngine
+from src.triage.local_triage import TriageEngine
 
 from .conftest import make_article
 

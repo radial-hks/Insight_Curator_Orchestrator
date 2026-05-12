@@ -17,7 +17,7 @@ Synthesizes updated scoring prompts from preference mining results.
 ## Usage
 
 ```python
-from scripts.synthesize_prompt import PromptSynthesizer
+from src.synthesizer.synthesize_prompt import PromptSynthesizer
 
 synthesizer = PromptSynthesizer()
 new_prompt = await synthesizer.synthesize(preferences, current_criteria)

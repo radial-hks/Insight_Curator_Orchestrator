@@ -17,7 +17,7 @@ Mines user preferences from Obsidian feedback signals to evolve scoring criteria
 ## Usage
 
 ```python
-from scripts.mine_preferences import PreferenceMiner
+from src.miner.mine_preferences import PreferenceMiner
 
 miner = PreferenceMiner()
 preferences = miner.mine(feedback_signals)

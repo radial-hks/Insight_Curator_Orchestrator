@@ -19,7 +19,7 @@ Scores articles using Claude API based on dynamic, evolving criteria.
 ### Score Articles
 
 ```python
-from scripts.semantic_score import Evaluator
+from src.evaluator.semantic_score import Evaluator
 
 evaluator = Evaluator(state_manager)
 scored_articles = await evaluator.score_batch(articles)

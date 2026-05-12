@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from skills.collector.scripts.fetch_rss import Article, Collector
+from src.collector.fetch_rss import Article, Collector
 
 SAMPLE_RSS_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">

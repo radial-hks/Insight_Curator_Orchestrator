@@ -11,7 +11,7 @@ from typing import List, Optional
 
 from pydantic import AliasChoices, BaseModel, Field
 
-from skills.collector import Article
+from src.collector.fetch_rss import Article
 from src.models import ClaudeClient
 from src.state.manager import StateManager
 
@@ -162,7 +162,7 @@ async def main():
 
     load_dotenv()
 
-    from skills.collector import Collector
+    from src.collector.fetch_rss import Collector
 
     # Initialize
     project_root = Path(__file__).resolve().parents[3]

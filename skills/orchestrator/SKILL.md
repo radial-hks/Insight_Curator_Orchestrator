@@ -20,23 +20,23 @@ Coordinates the 6-stage information curation pipeline: Collection → Triage →
 ### Run Complete Pipeline
 
 ```bash
-python scripts/run_pipeline.py
+python main.py
 ```
 
 ### Run with Parameters
 
 ```bash
-python scripts/run_pipeline.py --batch-size 100 --top-k 15 --min-score 70
+python main.py --batch-size 100 --top-k 15 --min-score 70
 ```
 
 ### Run Specific Stage
 
 ```bash
 # Only collect articles
-python scripts/run_pipeline.py --stage collect
+python main.py --stage collect
 
 # Only evaluate cached articles
-python scripts/run_pipeline.py --stage evaluate
+python main.py --stage evaluate
 ```
 
 ## Pipeline Stages

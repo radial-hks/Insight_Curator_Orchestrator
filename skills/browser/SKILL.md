@@ -17,7 +17,7 @@ Fetches full article content using headless browser for deep reading.
 ## Usage
 
 ```python
-from scripts.fetch_content import BrowserExecutor
+from src.browser.fetch_content import BrowserExecutor
 
 browser = BrowserExecutor()
 content = await browser.fetch_article(url)

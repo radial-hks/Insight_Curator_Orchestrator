@@ -12,13 +12,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from skills.collector.scripts.fetch_rss import Collector
-from skills.evaluator.scripts.semantic_score import Evaluator
-from skills.miner.scripts.mine_preferences import PreferenceMiner
-from skills.pyramid.scripts.generate_brief import PyramidGenerator
-from skills.scanner.scripts.scan_feedback import ObsidianScanner
-from skills.synthesizer.scripts.synthesize_prompt import PromptSynthesizer
-from skills.triage.scripts.local_triage import TriageEngine
+from src.collector.fetch_rss import Collector
+from src.evaluator.semantic_score import Evaluator
+from src.miner.mine_preferences import PreferenceMiner
+from src.pyramid.generate_brief import PyramidGenerator
+from src.scanner.scan_feedback import ObsidianScanner
+from src.synthesizer.synthesize_prompt import PromptSynthesizer
+from src.triage.local_triage import TriageEngine
 
 from .models import create_llm_client
 from .state.manager import StateManager
@@ -271,7 +271,7 @@ class PipelineOrchestrator:
                 has_full_content = False
 
                 try:
-                    from skills.browser.scripts.fetch_content import BrowserExecutor
+                    from src.browser.fetch_content import BrowserExecutor
 
                     urls = [sa.article.url for sa in top_articles]
                     async with BrowserExecutor(headless=True, timeout=30) as browser:

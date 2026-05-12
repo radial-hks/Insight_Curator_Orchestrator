@@ -2,7 +2,7 @@
 
 import pytest
 
-from skills.miner.scripts.mine_preferences import PreferenceInsights, PreferenceMiner
+from src.miner.mine_preferences import PreferenceInsights, PreferenceMiner
 
 from .conftest import make_signal
 

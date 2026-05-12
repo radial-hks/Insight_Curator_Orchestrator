@@ -31,12 +31,12 @@
 | 模块 | 文件 | 质量 | 说明 |
 |------|------|------|------|
 | 状态管理 | `src/state/manager.py` (290 LOC) | ⭐⭐⭐ | 原子写入、游标管理、Buffer、版本化，生产级 |
-| RSS 收集 | `skills/collector/scripts/fetch_rss.py` (245 LOC) | ⭐⭐⭐ | FreshRSS API、增量拉取、HTML 清洗 |
-| 语义打分 | `skills/evaluator/scripts/semantic_score.py` (199 LOC) | ⭐⭐⭐ | Claude Tool Use、共鸣+新颖双维度、Top-K |
-| 简报生成 | `skills/pyramid/scripts/generate_brief.py` (183 LOC) | ⭐⭐ | 金字塔原理、Obsidian 优化格式 |
+| RSS 收集 | `src/collector/fetch_rss.py` (245 LOC) | ⭐⭐⭐ | FreshRSS API、增量拉取、HTML 清洗 |
+| 语义打分 | `src/evaluator/semantic_score.py` (199 LOC) | ⭐⭐⭐ | Claude Tool Use、共鸣+新颖双维度、Top-K |
+| 简报生成 | `src/pyramid/generate_brief.py` (183 LOC) | ⭐⭐ | 金字塔原理、Obsidian 优化格式 |
 | Obsidian IO | `src/utils/obsidian_io.py` (129 LOC) | ⭐⭐⭐ | 原子写入、YAML frontmatter、自动建目录 |
 | 主编排器 | `src/orchestrator.py` (148 LOC) | ⭐⭐ | 5 阶段流水线、状态跟踪、错误处理 |
-| 关键词粗筛 | `skills/triage/scripts/local_triage.py` (110 LOC) | ⭐⭐ | 正则匹配、包含/排除模式 |
+| 关键词粗筛 | `src/triage/local_triage.py` (110 LOC) | ⭐⭐ | 正则匹配、包含/排除模式 |
 
 ### ⚠️ Stub/占位（~50%）
 
@@ -65,8 +65,8 @@
 代码库存在 **三套并行实现**，是最大的技术债：
 
 ```
-位置 1: src/skills/*.py         ← 旧结构，3 个文件有内容，5 个空文件
-位置 2: skills/*/scripts/*.py   ← 新结构，被标记为 canonical
+位置 1: src/collector/*.py, src/evaluator/*.py 等  ← 已迁移到 src/
+位置 2: skills/*/scripts/*.py   ← 旧结构，已删除（代码迁入 src/）
 位置 3: skills/insight-pipeline/ ← 第三个入口点，包装了 src/
 ```
 
@@ -100,17 +100,19 @@ JSON / YAML / 硬编码默认值三种方式混用，无统一的配置管理器
 
 #### T0.1 消除双重实现
 
-- 确认 `skills/` 为唯一 canonical 实现
+- 确认 `src/` 为唯一 canonical 实现
 - 删除 `src/skills/` 下的重复文件（collector.py, evaluator.py, pyramid.py 及空文件）
 - 删除 `skills/insight-pipeline/` 目录（第三入口点）
-- 更新 `src/orchestrator.py` 的导入路径，统一指向 `skills/`
-- 验证 `main.py` → `src/orchestrator.py` → `skills/*/scripts/` 的调用链
+- 将 `skills/*/scripts/*.py` 代码迁入 `src/` 对应子模块（如 `skills/collector/scripts/fetch_rss.py` → `src/collector/fetch_rss.py`）
+- 删除 `skills/` 下的 `scripts/` 目录和 `__init__.py`（skills/ 不再是 Python 包）
+- 更新 `src/orchestrator.py` 的导入路径，统一指向 `src/` 子模块
+- 验证 `main.py` → `src/orchestrator.py` → `src/*/*.py` 的调用链
 
 #### T0.2 统一导入策略
 
-- 在 `pyproject.toml` 中添加 `[tool.setuptools.packages.find]` 配置，使 `src` 和 `skills` 可被正确发现
+- 在 `pyproject.toml` 中添加 `[tool.setuptools.packages.find]` 配置，使 `src` 可被正确发现
 - 消除所有 `sys.path.insert()` hack
-- 统一使用绝对导入 (`from skills.collector.scripts.fetch_rss import Collector`)
+- 统一使用绝对导入 (`from src.collector.fetch_rss import Collector`)
 - 确保项目根目录作为 Python path 即可解析所有模块
 
 #### T0.3 实现 Claude 客户端
@@ -195,7 +197,7 @@ JSON / YAML / 硬编码默认值三种方式混用，无统一的配置管理器
 
 #### T2.1 反馈扫描器 (Scanner)
 
-- 重写 `skills/scanner/scripts/scan_feedback.py`
+- 重写 `src/scanner/scan_feedback.py`
 - 实现逻辑：
   - 扫描 Obsidian Agent_Inbox 目录下近 N 天的 Daily Brief
   - 检测用户交互信号：
@@ -208,7 +210,7 @@ JSON / YAML / 硬编码默认值三种方式混用，无统一的配置管理器
 
 #### T2.2 偏好挖掘器 (Miner)
 
-- 重写 `skills/miner/scripts/mine_preferences.py`
+- 重写 `src/miner/mine_preferences.py`
 - 实现逻辑：
   - 从反馈信号中提取高频关键词
   - 统计偏好来源（哪些域名的文章被勾选率高）
@@ -240,7 +242,7 @@ JSON / YAML / 硬编码默认值三种方式混用，无统一的配置管理器
 
 #### T3.1 浏览器执行器 (Browser Executor)
 
-- 重写 `skills/browser/scripts/fetch_content.py`
+- 重写 `src/browser/fetch_content.py`
 - 技术选型：Playwright (async)
 - 实现功能：
   - 隐身浏览器池（并发度上限 3）
@@ -322,7 +324,7 @@ Phase 4 (运维) ← 依赖 Phase 1
 
 ## 6. 关键决策点
 
-1. **是否保留 `src/` 目录？** 建议保留 `src/` 用于非 Skill 的共享模块（state, models, utils, orchestrator），`skills/` 用于独立 Skill 实现
+1. **`src/` 目录结构**：`src/` 用于所有 Python 代码（含从 skills/ 迁入的模块），`skills/` 仅保留 SKILL.md 和配置文件（非 Python 包）
 2. **本地 LLM 选型**：Ollama (Qwen2.5) vs omlx —— 取决于 M4 硬件上的实测性能
 3. **浏览器方案**：Playwright (推荐，原生 async) vs Selenium
 4. **日志框架**：标准库 logging (简单) vs loguru (更好的 DX)

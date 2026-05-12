@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from skills.scanner.scripts.scan_feedback import FeedbackSignal, ObsidianScanner
+from src.scanner.scan_feedback import FeedbackSignal, ObsidianScanner
 
 
 SAMPLE_BRIEF = """\

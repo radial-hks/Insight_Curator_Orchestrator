@@ -19,7 +19,7 @@ Generates structured daily briefs following the pyramid principle: core conclusi
 ### Generate Brief
 
 ```python
-from scripts.generate_brief import PyramidGenerator
+from src.pyramid.generate_brief import PyramidGenerator
 
 generator = PyramidGenerator()
 brief = await generator.generate(scored_articles, include_full_content=False)

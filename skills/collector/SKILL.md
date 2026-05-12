@@ -19,7 +19,7 @@ Fetches RSS articles incrementally from FreshRSS using cursor-based tracking.
 ### Fetch New Articles
 
 ```python
-from scripts.fetch_rss import Collector
+from src.collector.fetch_rss import Collector
 
 collector = Collector(state_manager)
 articles = collector.fetch_incremental(batch_size=50)

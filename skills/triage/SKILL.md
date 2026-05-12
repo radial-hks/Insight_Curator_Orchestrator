@@ -18,7 +18,7 @@ Filters articles using keyword matching (Phase 1) or local LLM (Phase 2).
 ### Phase 1: Keyword Filtering
 
 ```python
-from scripts.local_triage import TriageEngine
+from src.triage.local_triage import TriageEngine
 
 engine = TriageEngine()
 filtered_articles = engine.filter_by_keywords(articles, keywords=["AI", "ML", "blockchain"])

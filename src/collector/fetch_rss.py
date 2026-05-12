@@ -51,8 +51,11 @@ class Collector:
         """
         self.state = state_manager
 
-        # Load config
-        config_path = Path(__file__).parent.parent / "config" / "rss_sources.json"
+        # Load config from skills/ directory (project root relative)
+        project_root = Path(__file__).resolve().parents[2]
+        config_path = (
+            project_root / "skills" / "collector" / "config" / "rss_sources.json"
+        )
         with open(config_path) as f:
             self.config = json.load(f)
 
@@ -244,7 +247,7 @@ def main():
     load_dotenv()
 
     # Initialize state manager
-    project_root = Path(__file__).resolve().parents[3]
+    project_root = Path(__file__).resolve().parents[2]
     state = StateManager(project_root / "memory")
 
     # Initialize collector

@@ -8,7 +8,7 @@ import asyncio
 from datetime import datetime
 from typing import List, Optional
 
-from skills.evaluator.scripts.semantic_score import ScoredArticle
+from src.evaluator.semantic_score import ScoredArticle
 from src.models import ClaudeClient
 
 
@@ -160,8 +160,8 @@ async def main():
     load_dotenv()
 
     # Mock some scored articles for testing
-    from skills.collector import Article
-    from skills.evaluator.scripts.semantic_score import ArticleScore, ScoredArticle
+    from src.collector.fetch_rss import Article
+    from src.evaluator.semantic_score import ArticleScore, ScoredArticle
 
     mock_articles = [
         ScoredArticle(

@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from skills.collector.scripts.fetch_rss import Article
-from skills.evaluator.scripts.semantic_score import (
+from src.collector.fetch_rss import Article
+from src.evaluator.semantic_score import (
     ArticleScore,
     Evaluator,
     ScoredArticle,

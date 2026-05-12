@@ -17,7 +17,7 @@ Scans the Obsidian vault to detect user feedback signals and reading patterns.
 ## Usage
 
 ```python
-from scripts.scan_feedback import ObsidianScanner
+from src.scanner.scan_feedback import ObsidianScanner
 
 scanner = ObsidianScanner(obsidian_root)
 feedback = scanner.scan_daily_briefs(days=7)
